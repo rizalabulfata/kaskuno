@@ -2,7 +2,10 @@
 
 namespace App\Http\Middleware;
 
+use App\Models\Account;
+use App\Models\Category;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Schema;
 use Inertia\Middleware;
 
 class HandleInertiaRequests extends Middleware
@@ -38,9 +41,33 @@ class HandleInertiaRequests extends Middleware
         return [
             ...parent::share($request),
             'name' => config('app.name'),
+            'locale' => app()->getLocale(),
+            'translations' => [
+                'app' => trans('app'),
+            ],
             'auth' => [
                 'user' => $request->user(),
             ],
+            'quickAdd' => function () use ($request): array {
+                $user = $request->user();
+                if ($user === null || ! Schema::hasTable('accounts') || ! Schema::hasTable('categories')) {
+                    return ['accounts' => [], 'categories' => []];
+                }
+
+                return [
+                    'accounts' => Account::query()
+                        ->where('user_id', $user->id)
+                        ->active()
+                        ->orderBy('sort_order')
+                        ->get(['id', 'name', 'balance']),
+                    'categories' => Category::query()
+                        ->where('user_id', $user->id)
+                        ->where('is_system', false)
+                        ->active()
+                        ->orderBy('sort_order')
+                        ->get(['id', 'name', 'type', 'color']),
+                ];
+            },
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
         ];
     }

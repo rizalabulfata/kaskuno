@@ -1,0 +1,77 @@
+<?php
+
+namespace App\Models;
+
+use App\Enums\DebtDirection;
+use App\Enums\DebtStatus;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Carbon;
+
+/**
+ * @property int $id
+ * @property int $user_id
+ * @property DebtDirection $direction
+ * @property string $counterparty
+ * @property int $principal
+ * @property int $remaining
+ * @property Carbon $started_on
+ * @property Carbon|null $due_on
+ * @property int|null $installment_count
+ * @property int|null $installment_amount
+ * @property string|null $note
+ * @property DebtStatus $status
+ * @property Carbon|null $paid_at
+ * @property Carbon|null $created_at
+ * @property Carbon|null $updated_at
+ * @property-read User $user
+ */
+class Debt extends Model
+{
+    protected $fillable = [
+        'user_id',
+        'direction',
+        'counterparty',
+        'principal',
+        'remaining',
+        'started_on',
+        'due_on',
+        'installment_count',
+        'installment_amount',
+        'note',
+        'status',
+        'paid_at',
+    ];
+
+    protected function casts(): array
+    {
+        return [
+            'direction' => DebtDirection::class,
+            'principal' => 'integer',
+            'remaining' => 'integer',
+            'started_on' => 'date',
+            'due_on' => 'date',
+            'installment_count' => 'integer',
+            'installment_amount' => 'integer',
+            'status' => DebtStatus::class,
+            'paid_at' => 'datetime',
+        ];
+    }
+
+    /**
+     * @return BelongsTo<User, $this>
+     */
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class);
+    }
+
+    /**
+     * @return HasMany<Transaction, $this>
+     */
+    public function payments(): HasMany
+    {
+        return $this->hasMany(Transaction::class, 'debt_id');
+    }
+}

@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="id">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title>Offline - KasKuno</title>
+        <style>
+            body {
+                background: #f4e9d0;
+                color: #2b2118;
+                font-family: ui-monospace, Menlo, monospace;
+                display: grid;
+                place-items: center;
+                min-height: 100dvh;
+                margin: 0;
+                padding: 1rem;
+            }
+            .card {
+                background: #fbf4e2;
+                border: 2px solid #2b2118;
+                box-shadow: 4px 4px 0 #2b2118;
+                padding: 1.5rem;
+                max-width: 380px;
+                text-align: center;
+            }
+            button {
+                margin-top: 1rem;
+                background: #e0a526;
+                color: #2b2118;
+                border: 2px solid #2b2118;
+                padding: 0.65rem 1.25rem;
+                font-weight: bold;
+                cursor: pointer;
+            }
+        </style>
+    </head>
+    <body>
+        <div class="card">
+            <h1>Sedang Offline</h1>
+            <p>
+                Koneksi internet terputus. Periksa jaringanmu lalu muat ulang
+                halaman.
+            </p>
+            <button onclick="location.reload()">Coba Lagi</button>
+        </div>
+    </body>
+</html>

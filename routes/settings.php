@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Settings\PreferencesController;
 use App\Http\Controllers\Settings\ProfileController;
 use App\Http\Controllers\Settings\SecurityController;
 use Illuminate\Auth\Middleware\RequirePassword;
@@ -24,6 +25,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
         ->name('user-password.update');
 
     Route::inertia('settings/appearance', 'settings/Appearance')->name('appearance.edit');
+
+    Route::put('settings/preferences', [PreferencesController::class, 'update'])->name('preferences.update');
+    Route::get('settings/export', [PreferencesController::class, 'export'])->name('settings.export');
 });
 
 Route::get('.well-known/passkey-endpoints', function () {

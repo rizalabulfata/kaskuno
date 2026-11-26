@@ -1,3 +1,5 @@
+export type RetroEffects = 'full' | 'light' | 'off';
+
 export type User = {
     id: number;
     name: string;
@@ -5,6 +7,11 @@ export type User = {
     avatar?: string;
     two_factor_enabled?: boolean;
     email_verified_at: string | null;
+    timezone?: string;
+    period_start_day?: number;
+    retro_effects?: RetroEffects;
+    hide_balance?: boolean;
+    onboarded_at?: string | null;
     created_at: string;
     updated_at: string;
     [key: string]: unknown;

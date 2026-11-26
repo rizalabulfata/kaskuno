@@ -1,0 +1,80 @@
+<?php
+
+namespace App\Models;
+
+use App\Enums\AccountType;
+use Database\Factories\AccountFactory;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Carbon;
+
+/**
+ * @property int $id
+ * @property int $user_id
+ * @property string $name
+ * @property AccountType $type
+ * @property string $icon
+ * @property string $color
+ * @property int $initial_balance
+ * @property int $balance
+ * @property bool $include_in_total
+ * @property int $sort_order
+ * @property Carbon|null $archived_at
+ * @property Carbon|null $created_at
+ * @property Carbon|null $updated_at
+ * @property-read User $user
+ */
+class Account extends Model
+{
+    /** @use HasFactory<AccountFactory> */
+    use HasFactory;
+
+    protected $fillable = [
+        'user_id',
+        'name',
+        'type',
+        'icon',
+        'color',
+        'initial_balance',
+        'balance',
+        'include_in_total',
+        'sort_order',
+        'archived_at',
+    ];
+
+    protected function casts(): array
+    {
+        return [
+            'type' => AccountType::class,
+            'initial_balance' => 'integer',
+            'balance' => 'integer',
+            'include_in_total' => 'boolean',
+            'sort_order' => 'integer',
+            'archived_at' => 'datetime',
+        ];
+    }
+
+    /**
+     * @return BelongsTo<User, $this>
+     */
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class);
+    }
+
+    /**
+     * @param  Builder<Account>  $query
+     * @return Builder<Account>
+     */
+    public function scopeActive(Builder $query): Builder
+    {
+        return $query->whereNull('archived_at');
+    }
+
+    public function isArchived(): bool
+    {
+        return $this->archived_at !== null;
+    }
+}
