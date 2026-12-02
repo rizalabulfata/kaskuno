@@ -20,7 +20,7 @@
         type ShortcutRouteKey,
     } from '@/lib/shortcuts.svelte';
     import { can, getCurrentWorkspace } from '@/lib/workspace';
-    import { dashboard } from '@/routes';
+    import { dashboard, logout } from '@/routes';
     import { edit as editAppearance } from '@/routes/appearance';
     import { index as budgetsIndex } from '@/routes/budgets';
     import { index as debtsIndex } from '@/routes/debts';
@@ -167,6 +167,16 @@
                                     {authUser.name}
                                 </Link>
                             {/if}
+                            <button
+                                type="button"
+                                onclick={() => router.post(logout().url)}
+                                title="Keluar"
+                                aria-label="Keluar"
+                                class="flex min-h-8 cursor-pointer items-center gap-1 border-2 border-frame bg-paper px-2.5 py-1 text-xs font-bold text-brick radius-theme hover:bg-brick/10"
+                            >
+                                <PixelIcon name="logout" size={14} />
+                                <span>Keluar</span>
+                            </button>
                         </div>
                         {@render headerActions?.()}
                     </div>
@@ -311,6 +321,17 @@
                     {/if}
                 </Link>
             {/each}
+            <button
+                type="button"
+                onclick={() => {
+                    moreOpen = false;
+                    router.post(logout().url);
+                }}
+                class="retro-shadow-sm col-span-2 flex min-h-11 cursor-pointer items-center gap-2 rounded-sm border-2 border-ink bg-brick p-3 text-left text-xs font-bold text-primary-foreground"
+            >
+                <PixelIcon name="logout" size={18} />
+                <span>Keluar</span>
+            </button>
         </div>
     </BottomSheet>
 

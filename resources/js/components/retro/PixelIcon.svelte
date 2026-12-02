@@ -15,7 +15,8 @@
         | 'chart'
         | 'repeat'
         | 'users'
-        | 'activity';
+        | 'activity'
+        | 'logout';
 
     let {
         name,
@@ -84,5 +85,9 @@
         <path d="M16 14c2.5.4 5 2 5 5" />
     {:else if name === 'activity'}
         <path d="M3 12h4l3-7 4 14 3-7h4" />
+    {:else if name === 'logout'}
+        <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+        <path d="M16 17l5-5-5-5" />
+        <path d="M21 12H9" />
     {/if}
 </svg>

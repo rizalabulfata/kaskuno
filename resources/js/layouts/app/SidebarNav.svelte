@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { Link, page } from '@inertiajs/svelte';
+    import { Link, page, router } from '@inertiajs/svelte';
     import WorkspaceSwitcher from '@/components/domain/WorkspaceSwitcher.svelte';
     import BevelButton from '@/components/retro/BevelButton.svelte';
     import PixelIcon from '@/components/retro/PixelIcon.svelte';
@@ -12,7 +12,7 @@
     } from '@/lib/navigation';
     import { themeState } from '@/lib/theme.svelte';
     import { can, getCurrentWorkspace } from '@/lib/workspace';
-    import { dashboard } from '@/routes';
+    import { dashboard, logout } from '@/routes';
     import { edit as editProfile } from '@/routes/profile';
     import { THEMES, type ThemeId } from '@/themes/registry';
 
@@ -215,5 +215,20 @@
                 {t('more_menu.settings')}
             </span>
         </Link>
+
+        <button
+            type="button"
+            onclick={() => router.post(logout().url)}
+            title="Keluar"
+            aria-label="Keluar"
+            class="flex min-h-10 cursor-pointer items-center gap-3 px-2.5 py-2 text-xs font-bold text-brick radius-theme hover:bg-brick/10 justify-center {collapsed
+                ? 'lg:justify-center'
+                : 'lg:justify-start'}"
+        >
+            <PixelIcon name="logout" size={18} class="shrink-0" />
+            <span class="truncate hidden {collapsed ? '' : 'lg:inline'}">
+                Keluar
+            </span>
+        </button>
     </div>
 </div>

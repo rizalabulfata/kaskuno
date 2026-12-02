@@ -16,7 +16,6 @@
     import AppHead from '@/components/AppHead.svelte';
     import BevelButton from '@/components/retro/BevelButton.svelte';
     import WindowCard from '@/components/retro/WindowCard.svelte';
-    import SettingsLayout from '@/layouts/settings/Layout.svelte';
     import { showRetroToast } from '@/lib/toast.svelte';
     import {
         code as generateCode,
@@ -126,8 +125,7 @@
 
 <AppHead title="Hubungkan Chat" />
 
-<SettingsLayout>
-    <div class="flex flex-col gap-4">
+<div class="flex flex-col gap-4">
         <WindowCard title="Hubungkan Chat (Telegram & WhatsApp)" tone="teal">
             <p class="text-xs text-ink-soft">
                 Catat transaksi langsung dari chat dengan mengirim teks seperti
@@ -405,4 +403,3 @@
             {/if}
         </WindowCard>
     </div>
-</SettingsLayout>
