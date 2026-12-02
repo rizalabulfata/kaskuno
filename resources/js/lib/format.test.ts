@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
     formatDate,
     formatMoney,
+    formatMoneyInput,
     formatSignedMoney,
     MAX_AMOUNT,
     parseMoneyInput,
@@ -29,6 +30,16 @@ describe('parseMoneyInput', () => {
         expect(parseMoneyInput('')).toBeNull();
         expect(parseMoneyInput('abc')).toBeNull();
         expect(parseMoneyInput(String(MAX_AMOUNT + 1))).toBeNull();
+    });
+});
+
+describe('formatMoneyInput', () => {
+    it('formats raw digits and numbers with Indonesian thousand separators', () => {
+        expect(formatMoneyInput('1250000')).toBe('1.250.000');
+        expect(formatMoneyInput(50000)).toBe('50.000');
+        expect(formatMoneyInput('0')).toBe('');
+        expect(formatMoneyInput('0', { allowZero: true })).toBe('0');
+        expect(formatMoneyInput('abc')).toBe('');
     });
 });
 

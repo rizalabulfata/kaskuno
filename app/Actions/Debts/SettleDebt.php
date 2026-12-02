@@ -13,6 +13,9 @@ final class SettleDebt
         $debt->remaining = 0;
         $debt->status = DebtStatus::Paid;
         $debt->paid_at = Carbon::now();
+        if ($debt->isInstallment() && $debt->installment_count !== null) {
+            $debt->installment_paid_count = $debt->installment_count;
+        }
         $debt->save();
 
         return $debt;

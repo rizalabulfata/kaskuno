@@ -17,6 +17,7 @@
     import BevelButton from '@/components/retro/BevelButton.svelte';
     import BottomSheet from '@/components/retro/BottomSheet.svelte';
     import ChunkyProgress from '@/components/retro/ChunkyProgress.svelte';
+    import MoneyInput from '@/components/retro/MoneyInput.svelte';
     import Stamp from '@/components/retro/Stamp.svelte';
     import WindowCard from '@/components/retro/WindowCard.svelte';
     import { formatDate, formatMoney, parseMoneyInput } from '@/lib/format';
@@ -213,13 +214,7 @@
 
         <label class="flex flex-col gap-1 text-xs font-bold uppercase">
             Target Nominal (Rp)
-            <input
-                type="text"
-                inputmode="numeric"
-                bind:value={targetInput}
-                required
-                class="money-nums min-h-11 rounded-sm border-2 border-ink bg-paper px-3 text-sm font-normal"
-            />
+            <MoneyInput bind:value={targetInput} required={true} />
         </label>
 
         <label class="flex flex-col gap-1 text-xs font-bold uppercase">
@@ -249,13 +244,7 @@
     <form onsubmit={submitEntry} class="flex flex-col gap-3">
         <label class="flex flex-col gap-1 text-xs font-bold uppercase">
             Nominal (Rp)
-            <input
-                type="text"
-                inputmode="numeric"
-                bind:value={entryAmountInput}
-                required
-                class="money-nums min-h-11 rounded-sm border-2 border-ink bg-paper px-3 text-sm font-normal"
-            />
+            <MoneyInput bind:value={entryAmountInput} required={true} />
         </label>
 
         <label class="flex flex-col gap-1 text-xs font-bold uppercase">

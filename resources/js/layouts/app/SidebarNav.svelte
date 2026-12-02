@@ -8,6 +8,7 @@
     import {
         getPrimaryNavItems,
         getSecondaryNavItems,
+        isNavItemActive,
     } from '@/lib/navigation';
     import { themeState } from '@/lib/theme.svelte';
     import { can, getCurrentWorkspace } from '@/lib/workspace';
@@ -21,7 +22,7 @@
         onQuickAdd?: () => void;
     } = $props();
 
-    const { currentUrl, isCurrentUrl } = currentUrlState();
+    const url = currentUrlState();
     const currentWorkspace = $derived(getCurrentWorkspace());
     const canCreateTx = $derived(can('create_transaction'));
     const pendingInboxCount = $derived(
@@ -139,7 +140,7 @@
         class="flex-1 overflow-y-auto px-2 py-3 flex flex-col gap-1"
     >
         {#each navItems as item (item.id)}
-            {@const active = isCurrentUrl(item.href, currentUrl)}
+            {@const active = isNavItemActive(item, url.currentUrl)}
             <Link
                 href={item.href}
                 prefetch
@@ -200,12 +201,12 @@
         <Link
             href={editProfile()}
             title={t('more_menu.settings')}
-            aria-current={isCurrentUrl(editProfile(), currentUrl)
+            aria-current={url.currentUrl.startsWith('/settings')
                 ? 'page'
                 : undefined}
             class="flex min-h-10 items-center gap-3 px-2.5 py-2 text-xs font-bold radius-theme justify-center {collapsed
                 ? 'lg:justify-center'
-                : 'lg:justify-start'} {isCurrentUrl(editProfile(), currentUrl)
+                : 'lg:justify-start'} {url.currentUrl.startsWith('/settings')
                 ? 'frame bg-teal text-primary-foreground elevate-sm'
                 : 'text-ink-soft hover:bg-paper hover:text-ink'}"
         >

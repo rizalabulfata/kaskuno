@@ -14,6 +14,7 @@ use App\Models\Debt;
 use App\Models\User;
 use App\Models\Workspace;
 use App\Support\Money;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -68,13 +69,19 @@ final class PayDebt
                 ->where('name', $categoryName)
                 ->firstOrFail();
 
+            $defaultNote = $isPayable ? 'Bayar hutang ke '.$locked->counterparty : 'Terima piutang dari '.$locked->counterparty;
+            if ($locked->isInstallment() && $locked->installment_count !== null) {
+                $nextNumber = min($locked->installment_count, $locked->installment_paid_count + 1);
+                $defaultNote = "Cicilan ke-{$nextNumber}/{$locked->installment_count} {$locked->counterparty}";
+            }
+
             $this->createTransaction->handle($user, $workspace, [
                 'type' => $isPayable ? TransactionType::Expense : TransactionType::Income,
                 'account_id' => $data['account_id'],
                 'category_id' => $category->id,
                 'amount' => $data['amount'],
                 'occurred_on' => $data['occurred_on'],
-                'note' => $data['note'] ?? ($isPayable ? 'Bayar hutang ke ' : 'Terima piutang dari ').$locked->counterparty,
+                'note' => $data['note'] ?? $defaultNote,
                 'debt_id' => $locked->id,
             ]);
 
@@ -82,6 +89,21 @@ final class PayDebt
             if ($locked->remaining === 0) {
                 $locked->status = DebtStatus::Paid;
                 $locked->paid_at = Carbon::now();
+                if ($locked->isInstallment() && $locked->installment_count !== null) {
+                    $locked->installment_paid_count = $locked->installment_count;
+                }
+            } elseif ($locked->isInstallment() && $locked->installment_count !== null) {
+                $locked->installment_paid_count = min(
+                    $locked->installment_count,
+                    $locked->installment_paid_count + 1,
+                );
+                if ($locked->due_on !== null) {
+                    $nextDue = CarbonImmutable::instance($locked->due_on)->addMonthNoOverflow();
+                    if ($locked->installment_day !== null) {
+                        $nextDue = $nextDue->setDay(min($locked->installment_day, $nextDue->daysInMonth));
+                    }
+                    $locked->due_on = Carbon::instance($nextDue->toMutable());
+                }
             }
             $locked->save();
 

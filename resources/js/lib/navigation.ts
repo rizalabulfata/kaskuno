@@ -152,3 +152,41 @@ export function getSecondaryNavItems(
 
     return items;
 }
+
+function normalizePath(path: string): string {
+    if (path.length > 1 && path.endsWith('/')) {
+        return path.slice(0, -1);
+    }
+
+    return path;
+}
+
+/**
+ * Determine whether a navigation item should be highlighted as active for the current pathname.
+ */
+export function isNavItemActive(
+    item: NavigationItem,
+    currentPath: string,
+): boolean {
+    const current = normalizePath(currentPath);
+    const target = normalizePath(item.href.url);
+
+    if (item.id === 'settings') {
+        return current === '/settings' || current.startsWith('/settings/');
+    }
+
+    if (item.id === 'workspaces') {
+        return (
+            current === '/workspaces' ||
+            (current.startsWith('/workspaces/') &&
+                !current.endsWith('/members') &&
+                !current.endsWith('/activity'))
+        );
+    }
+
+    if (item.id === 'debts') {
+        return current === '/debts' || current.startsWith('/debts/');
+    }
+
+    return current === target;
+}

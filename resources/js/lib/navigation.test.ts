@@ -4,7 +4,11 @@ vi.mock('@inertiajs/svelte', () => ({
     page: { props: {} },
 }));
 
-import { getPrimaryNavItems, getSecondaryNavItems } from './navigation';
+import {
+    getPrimaryNavItems,
+    getSecondaryNavItems,
+    isNavItemActive,
+} from './navigation';
 
 describe('navigation', () => {
     it('returns the three primary nav items', () => {
@@ -40,5 +44,29 @@ describe('navigation', () => {
             (item) => item.id === 'workspace-members',
         );
         expect(membersItem?.href.url).toBe('/workspaces/42/members');
+    });
+
+    it('matches active state accurately for nested settings, debts, and workspace pages', () => {
+        const primary = getPrimaryNavItems();
+        const secondary = getSecondaryNavItems(5);
+        const all = [...primary, ...secondary];
+
+        const byId = (id: string) => all.find((item) => item.id === id)!;
+
+        expect(isNavItemActive(byId('dashboard'), '/dashboard')).toBe(true);
+        expect(isNavItemActive(byId('dashboard'), '/transactions')).toBe(false);
+        expect(isNavItemActive(byId('debts'), '/debts/12')).toBe(true);
+        expect(isNavItemActive(byId('settings'), '/settings/appearance')).toBe(
+            true,
+        );
+        expect(
+            isNavItemActive(byId('workspaces'), '/workspaces/5/settings'),
+        ).toBe(true);
+        expect(
+            isNavItemActive(byId('workspaces'), '/workspaces/5/members'),
+        ).toBe(false);
+        expect(
+            isNavItemActive(byId('workspace-members'), '/workspaces/5/members'),
+        ).toBe(true);
     });
 });

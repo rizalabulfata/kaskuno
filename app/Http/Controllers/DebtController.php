@@ -6,6 +6,7 @@ use App\Actions\Debts\CreateDebt;
 use App\Actions\Debts\PayDebt;
 use App\Actions\Debts\SettleDebt;
 use App\Enums\DebtDirection;
+use App\Enums\DebtKind;
 use App\Enums\DebtStatus;
 use App\Http\Requests\Debts\PayDebtRequest;
 use App\Http\Requests\Debts\StoreDebtRequest;
@@ -48,12 +49,21 @@ class DebtController extends Controller
                     'id' => $debt->id,
                     'direction' => $debt->direction->value,
                     'direction_label' => $debt->direction->label(),
+                    'kind' => $debt->kind->value,
+                    'kind_label' => $debt->kind->label(),
                     'counterparty' => $debt->counterparty,
                     'principal' => $debt->principal,
+                    'interest_amount' => $debt->interest_amount,
+                    'total_obligation' => $debt->totalObligation(),
                     'remaining' => $debt->remaining,
                     'started_on' => $debt->started_on->toDateString(),
                     'due_on' => $debt->due_on?->toDateString(),
                     'due_days_diff' => $daysDiff,
+                    'installment_count' => $debt->installment_count,
+                    'installment_paid_count' => $debt->installment_paid_count,
+                    'installment_amount' => $debt->installment_amount,
+                    'installment_day' => $debt->installment_day,
+                    'is_installment' => $debt->isInstallment(),
                     'status' => $debt->status->value,
                     'status_label' => $debt->status->label(),
                     'note' => $debt->note,
@@ -70,12 +80,24 @@ class DebtController extends Controller
             ->where('status', DebtStatus::Active->value)
             ->sum('remaining');
 
+        $monthlyInstallment = $debts
+            ->where('direction', DebtDirection::Payable->value)
+            ->where('status', DebtStatus::Active->value)
+            ->where('is_installment', true)
+            ->sum(fn (array $d): int => (int) ($d['installment_amount'] ?? 0));
+
         return Inertia::render('debts/Index', [
             'debts' => $debts->values(),
             'summary' => [
                 'payable' => (int) $totalPayable,
                 'receivable' => (int) $totalReceivable,
+                'monthly_installment' => (int) $monthlyInstallment,
             ],
+            'kinds' => array_map(fn (DebtKind $kind): array => [
+                'value' => $kind->value,
+                'label' => $kind->label(),
+                'installment_default' => $kind->isInstallmentDefault(),
+            ], DebtKind::cases()),
             'accounts' => Account::query()
                 ->inWorkspace($workspace)
                 ->active()
@@ -104,20 +126,59 @@ class DebtController extends Controller
                 'note' => $t->note,
             ]);
 
+        $upcomingSchedule = [];
+        if ($debt->isInstallment() && $debt->status === DebtStatus::Active && $debt->installment_count !== null) {
+            $remainingAmount = $debt->remaining;
+            $baseInstallment = $debt->installment_amount ?? $remainingAmount;
+            $startNumber = $debt->installment_paid_count + 1;
+            $cursorDate = $debt->due_on !== null
+                ? CarbonImmutable::instance($debt->due_on)
+                : CarbonImmutable::instance($debt->started_on)->addMonthNoOverflow();
+
+            for ($num = $startNumber; $num <= $debt->installment_count && $remainingAmount > 0; $num++) {
+                $amount = $num === $debt->installment_count
+                    ? $remainingAmount
+                    : min($baseInstallment, $remainingAmount);
+
+                if ($debt->installment_day !== null) {
+                    $cursorDate = $cursorDate->setDay(min($debt->installment_day, $cursorDate->daysInMonth));
+                }
+
+                $upcomingSchedule[] = [
+                    'number' => $num,
+                    'due_on' => $cursorDate->toDateString(),
+                    'amount' => $amount,
+                ];
+
+                $remainingAmount -= $amount;
+                $cursorDate = $cursorDate->addMonthNoOverflow();
+            }
+        }
+
         return Inertia::render('debts/Show', [
             'debt' => [
                 'id' => $debt->id,
                 'direction' => $debt->direction->value,
                 'direction_label' => $debt->direction->label(),
+                'kind' => $debt->kind->value,
+                'kind_label' => $debt->kind->label(),
                 'counterparty' => $debt->counterparty,
                 'principal' => $debt->principal,
+                'interest_amount' => $debt->interest_amount,
+                'total_obligation' => $debt->totalObligation(),
                 'remaining' => $debt->remaining,
                 'started_on' => $debt->started_on->toDateString(),
                 'due_on' => $debt->due_on?->toDateString(),
+                'installment_count' => $debt->installment_count,
+                'installment_paid_count' => $debt->installment_paid_count,
+                'installment_amount' => $debt->installment_amount,
+                'installment_day' => $debt->installment_day,
+                'is_installment' => $debt->isInstallment(),
                 'status' => $debt->status->value,
                 'status_label' => $debt->status->label(),
                 'note' => $debt->note,
             ],
+            'upcoming_schedule' => $upcomingSchedule,
             'payments' => $payments,
             'accounts' => Account::query()
                 ->inWorkspace($debt->workspace_id)
@@ -135,7 +196,7 @@ class DebtController extends Controller
         $workspace = Workspace::current();
         abort_unless($user !== null && $workspace !== null, 403);
 
-        /** @var array{direction: string, counterparty: string, principal: int, started_on: string, due_on?: string|null, installment_count?: int|null, installment_amount?: int|null, note?: string|null, account_id?: int|null} $validated */
+        /** @var array{direction: string, kind?: string|null, counterparty: string, principal: int, interest_amount?: int|null, started_on: string, due_on?: string|null, installment_count?: int|null, installment_amount?: int|null, installment_day?: int|null, note?: string|null, account_id?: int|null} $validated */
         $validated = $request->validated();
         $action->handle($user, $workspace, $validated);
 

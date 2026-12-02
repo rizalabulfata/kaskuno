@@ -13,6 +13,7 @@
     import {
         getPrimaryNavItems,
         getSecondaryNavItems,
+        isNavItemActive,
     } from '@/lib/navigation';
     import {
         createShortcutHandler,
@@ -39,7 +40,7 @@
         children?: Snippet;
     } = $props();
 
-    const { currentUrl, isCurrentUrl } = currentUrlState();
+    const url = currentUrlState();
 
     let moreOpen = $state(false);
     let quickAddOpen = $state(false);
@@ -193,12 +194,12 @@
                 <Link
                     href={dashboardItem.href}
                     prefetch
-                    aria-current={isCurrentUrl(dashboardItem.href, currentUrl)
+                    aria-current={isNavItemActive(dashboardItem, url.currentUrl)
                         ? 'page'
                         : undefined}
-                    class="flex min-h-11 flex-col items-center justify-center gap-0.5 text-xs font-bold {isCurrentUrl(
-                        dashboardItem.href,
-                        currentUrl,
+                    class="flex min-h-11 flex-col items-center justify-center gap-0.5 text-xs font-bold {isNavItemActive(
+                        dashboardItem,
+                        url.currentUrl,
                     )
                         ? 'text-teal'
                         : 'text-ink-soft'}"
@@ -212,15 +213,15 @@
                 <Link
                     href={transactionsItem.href}
                     prefetch
-                    aria-current={isCurrentUrl(
-                        transactionsItem.href,
-                        currentUrl,
+                    aria-current={isNavItemActive(
+                        transactionsItem,
+                        url.currentUrl,
                     )
                         ? 'page'
                         : undefined}
-                    class="flex min-h-11 flex-col items-center justify-center gap-0.5 text-xs font-bold {isCurrentUrl(
-                        transactionsItem.href,
-                        currentUrl,
+                    class="flex min-h-11 flex-col items-center justify-center gap-0.5 text-xs font-bold {isNavItemActive(
+                        transactionsItem,
+                        url.currentUrl,
                     )
                         ? 'text-teal'
                         : 'text-ink-soft'}"
@@ -257,12 +258,12 @@
                 <Link
                     href={budgetsItem.href}
                     prefetch
-                    aria-current={isCurrentUrl(budgetsItem.href, currentUrl)
+                    aria-current={isNavItemActive(budgetsItem, url.currentUrl)
                         ? 'page'
                         : undefined}
-                    class="flex min-h-11 flex-col items-center justify-center gap-0.5 text-xs font-bold {isCurrentUrl(
-                        budgetsItem.href,
-                        currentUrl,
+                    class="flex min-h-11 flex-col items-center justify-center gap-0.5 text-xs font-bold {isNavItemActive(
+                        budgetsItem,
+                        url.currentUrl,
                     )
                         ? 'text-teal'
                         : 'text-ink-soft'}"
@@ -286,14 +287,18 @@
     <BottomSheet bind:open={moreOpen} title={t('nav.more')}>
         <div class="grid grid-cols-2 gap-2.5">
             {#each secondaryItems as item (item.id)}
+                {@const active = isNavItemActive(item, url.currentUrl)}
                 <Link
                     href={item.href}
+                    aria-current={active ? 'page' : undefined}
                     onclick={() => (moreOpen = false)}
                     class="retro-shadow-sm flex min-h-11 items-center gap-2 rounded-sm border-2 border-ink p-3 text-left text-xs font-bold {item.spanFullOnMobile
                         ? 'col-span-2'
                         : ''} {item.section === 'settings'
                         ? 'bg-teal text-primary-foreground'
-                        : 'bg-paper'}"
+                        : active
+                          ? 'bg-mustard text-ink'
+                          : 'bg-paper'}"
                 >
                     <PixelIcon name={item.icon} size={18} />
                     <span>{item.label}</span>

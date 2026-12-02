@@ -2,6 +2,12 @@
 
 All notable changes to KasKuno will be documented in this file.
 
+## [Unreleased] - Debt Installments (PayLater, Kredit, Cicilan)
+
+- Added `DebtKind` enum (`personal`, `paylater`, `credit_card`, `installment`, `loan`, `mortgage`, `other`) and `debts` columns (`kind`, `interest_amount`, `installment_paid_count`, `installment_day`).
+- Updated `CreateDebt`, `PayDebt`, `SettleDebt`, `StoreDebtRequest`, and `DebtController` to calculate total obligation & interest, auto-advance monthly due dates, label installment payments (`Cicilan ke-X/Y`), and generate upcoming installment schedules.
+- Updated `debts/Index.svelte` and `debts/Show.svelte` with PayLater/Kredit kind selector, quick tenor chips (`3x`/`6x`/`12x`/`24x`), monthly installment preview & summary, progress bars, quick 1-installment payment button, and upcoming schedule card.
+
 ## [Unreleased] - v2 M7 (P1 Polish: Heuristic OCR, Shortcuts, Print CSS, P1 Themes)
 
 - Added `ReceiptTextParser` heuristic OCR parser with 15 Indonesian receipt/transfer fixtures and `ReceiptTextParserTest` (≥90% total-accuracy gate) (`CH-33`).

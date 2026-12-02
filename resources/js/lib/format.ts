@@ -60,6 +60,29 @@ export function parseMoneyInput(input: string): number | null {
 }
 
 /**
+ * Format a numeric or raw string input as Indonesian thousands-separated Rupiah (without "Rp ").
+ */
+export function formatMoneyInput(
+    value: string | number,
+    options: { allowZero?: boolean } = {},
+): string {
+    const parsed =
+        typeof value === 'number'
+            ? Math.max(0, Math.min(MAX_AMOUNT, Math.trunc(value)))
+            : parseMoneyInput(value);
+
+    if (parsed === null) {
+        return '';
+    }
+
+    if (parsed === 0 && !options.allowZero) {
+        return '';
+    }
+
+    return formatMoney(parsed, false);
+}
+
+/**
  * Format an ISO date string (YYYY-MM-DD) as "26 Nov 2026".
  */
 export function formatDate(isoDate: string): string {

@@ -17,6 +17,7 @@
     import BevelButton from '@/components/retro/BevelButton.svelte';
     import BottomSheet from '@/components/retro/BottomSheet.svelte';
     import ChunkyProgress from '@/components/retro/ChunkyProgress.svelte';
+    import MoneyInput from '@/components/retro/MoneyInput.svelte';
     import WindowCard from '@/components/retro/WindowCard.svelte';
     import { formatDate, formatMoney, parseMoneyInput } from '@/lib/format';
     import {
@@ -225,13 +226,7 @@
 
         <label class="flex flex-col gap-1 text-xs font-bold uppercase">
             Batas Anggaran (Rp)
-            <input
-                type="text"
-                inputmode="numeric"
-                bind:value={amountInput}
-                required
-                class="money-nums min-h-11 rounded-sm border-2 border-ink bg-paper px-3 text-sm font-normal"
-            />
+            <MoneyInput bind:value={amountInput} required={true} />
         </label>
 
         <label class="flex min-h-11 items-center gap-2 text-sm font-bold">

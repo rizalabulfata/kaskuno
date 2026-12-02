@@ -15,6 +15,7 @@
     import { router } from '@inertiajs/svelte';
     import AppHead from '@/components/AppHead.svelte';
     import BevelButton from '@/components/retro/BevelButton.svelte';
+    import MoneyInput from '@/components/retro/MoneyInput.svelte';
     import WindowCard from '@/components/retro/WindowCard.svelte';
     import { parseMoneyInput } from '@/lib/format';
     import { store as storeOnboarding } from '@/routes/onboarding';
@@ -83,12 +84,7 @@
 
             <label class="flex flex-col gap-1 text-xs font-bold uppercase">
                 Saldo Awal (Rp)
-                <input
-                    type="text"
-                    inputmode="numeric"
-                    bind:value={initialBalance}
-                    class="money-nums min-h-11 rounded-sm border-2 border-ink bg-paper px-3 text-sm font-normal"
-                />
+                <MoneyInput bind:value={initialBalance} allowZero={true} />
             </label>
 
             <BevelButton
