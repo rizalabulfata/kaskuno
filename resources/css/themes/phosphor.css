@@ -1,0 +1,100 @@
+[data-theme='phosphor'] {
+    --paper: #eef5e6;
+    --paper-2: #fbfff6;
+    --ink: #0f2a14;
+    --ink-soft: #36573c;
+    --frame: #1f6b3a;
+    --teal: #1b6335;
+    --brick: #a3281f;
+    --mustard: #d9a400;
+    --olive: #356e25;
+    --plum: #6b3fa0;
+
+    --background: var(--paper);
+    --foreground: var(--ink);
+    --card: var(--paper-2);
+    --card-foreground: var(--ink);
+    --popover: var(--paper-2);
+    --popover-foreground: var(--ink);
+    --primary: var(--teal);
+    --primary-foreground: #fbfff6;
+    --secondary: #dce8cf;
+    --secondary-foreground: var(--ink);
+    --muted: #dce8cf;
+    --muted-foreground: var(--ink-soft);
+    --accent: var(--mustard);
+    --accent-foreground: #0f2a14;
+    --destructive: var(--brick);
+    --destructive-foreground: #fbfff6;
+    --border: var(--frame);
+    --input: var(--frame);
+    --ring: var(--teal);
+    --chart-1: var(--teal);
+    --chart-2: var(--brick);
+    --chart-3: var(--mustard);
+    --chart-4: var(--olive);
+    --chart-5: var(--plum);
+    --sidebar: var(--paper-2);
+    --sidebar-foreground: var(--ink);
+    --sidebar-primary: var(--teal);
+    --sidebar-primary-foreground: #fbfff6;
+    --sidebar-accent: #dce8cf;
+    --sidebar-accent-foreground: var(--ink);
+    --sidebar-border: var(--frame);
+    --sidebar-ring: var(--teal);
+
+    --bw: 1px;
+    --radius: 0px;
+    --shadow: 0 0 0 1px var(--frame);
+    --shadow-sm: 0 0 0 1px var(--frame);
+    --bevel: 0 0 0 1px var(--frame);
+    --frame-style: dashed;
+
+    --font-display: 'IBM Plex Mono', ui-monospace, monospace;
+    --font-body: 'IBM Plex Mono', ui-monospace, monospace;
+    --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
+    --display-transform: uppercase;
+    --display-tracking: 0.06em;
+    --display-weight: 700;
+
+    --titlebar-bg: var(--ink);
+    --titlebar-fg: var(--paper-2);
+    --chrome-dots: none;
+    --marquee: flex;
+    --progress-gap: 2px;
+    --progress-radius: 0px;
+    --icon-linecap: square;
+    --icon-stroke: 2;
+
+    --fx-image: repeating-linear-gradient(to bottom, transparent 0 2px, rgb(0 30 8 / 0.16) 2px 3px);
+    --fx-opacity-full: 0.55;
+    --fx-opacity-light: 0.22;
+    --motion-fast: 120ms;
+    --motion-ease: steps(4);
+    --meta-theme-color: #eef5e6;
+}
+
+[data-theme='phosphor'].dark {
+    --paper: #050a06;
+    --paper-2: #0a140c;
+    --ink: #4dff88;
+    --ink-soft: #31b860;
+    --frame: #2ea85a;
+    --teal: #33ff77;
+    --brick: #ff6b6b;
+    --mustard: #ffc53d;
+    --olive: #7cff9b;
+    --plum: #c792ff;
+
+    --primary-foreground: #03140a;
+    --secondary: #0f2114;
+    --muted: #0f2114;
+    --accent-foreground: #03140a;
+    --destructive-foreground: #03140a;
+    --sidebar-primary-foreground: #03140a;
+    --sidebar-accent: #0f2114;
+    --titlebar-bg: #33ff77;
+    --titlebar-fg: #03140a;
+    --shadow: 0 0 0 1px var(--frame), 0 0 10px rgb(51 255 119 / 0.18);
+    --meta-theme-color: #050a06;
+}

@@ -11,6 +11,7 @@ use App\Models\Debt;
 use App\Models\SavingGoal;
 use App\Models\Transaction;
 use App\Models\User;
+use App\Models\Workspace;
 use App\Support\FinancialPeriod;
 use Illuminate\Support\Facades\DB;
 
@@ -24,44 +25,44 @@ final class ReportQuery
      *     expense_by_category: list<array{category_id: int|null, name: string, color: string, total: int, percentage: int}>,
      * }
      */
-    public function forUser(User $user, ?FinancialPeriod $period = null): array
+    public function forWorkspace(Workspace $workspace, ?FinancialPeriod $period = null): array
     {
-        $period ??= FinancialPeriod::forUser($user);
+        $period ??= FinancialPeriod::forWorkspace($workspace);
         $prev = $period->previous();
 
-        $income = $this->sumType($user, TransactionType::Income, $period);
-        $expense = $this->sumType($user, TransactionType::Expense, $period);
+        $income = $this->sumType($workspace, TransactionType::Income, $period);
+        $expense = $this->sumType($workspace, TransactionType::Expense, $period);
         $net = $income - $expense;
         $savingRate = $income > 0 ? max(0, (int) round(($net * 100) / $income)) : 0;
 
-        $prevIncome = $this->sumType($user, TransactionType::Income, $prev);
-        $prevExpense = $this->sumType($user, TransactionType::Expense, $prev);
+        $prevIncome = $this->sumType($workspace, TransactionType::Income, $prev);
+        $prevExpense = $this->sumType($workspace, TransactionType::Expense, $prev);
 
         $accountsTotal = (int) Account::query()
-            ->where('user_id', $user->id)
+            ->inWorkspace($workspace)
             ->active()
             ->where('include_in_total', true)
             ->sum('balance');
 
         $savingsTotal = (int) SavingGoal::query()
-            ->where('user_id', $user->id)
+            ->inWorkspace($workspace)
             ->where('status', '!=', SavingGoalStatus::Archived->value)
             ->sum('current_amount');
 
         $payable = (int) Debt::query()
-            ->where('user_id', $user->id)
+            ->inWorkspace($workspace)
             ->where('status', DebtStatus::Active->value)
             ->where('direction', DebtDirection::Payable->value)
             ->sum('remaining');
 
         $receivable = (int) Debt::query()
-            ->where('user_id', $user->id)
+            ->inWorkspace($workspace)
             ->where('status', DebtStatus::Active->value)
             ->where('direction', DebtDirection::Receivable->value)
             ->sum('remaining');
 
         $byCategory = Transaction::query()
-            ->where('transactions.user_id', $user->id)
+            ->where('transactions.workspace_id', $workspace->id)
             ->where('transactions.type', TransactionType::Expense->value)
             ->where('transactions.is_scheduled', false)
             ->whereBetween('transactions.occurred_on', [$period->start->toDateString(), $period->end->toDateString()])
@@ -115,10 +116,28 @@ final class ReportQuery
         ];
     }
 
-    private function sumType(User $user, TransactionType $type, FinancialPeriod $period): int
+    /**
+     * @deprecated Use forWorkspace() instead.
+     *
+     * @return array{
+     *     period: array{start: string, end: string, income: int, expense: int, net: int, saving_rate: int},
+     *     previous_period: array{income: int, expense: int, net: int},
+     *     net_worth: array{accounts: int, savings: int, payable: int, receivable: int, total: int},
+     *     expense_by_category: list<array{category_id: int|null, name: string, color: string, total: int, percentage: int}>,
+     * }
+     */
+    public function forUser(User $user, ?FinancialPeriod $period = null): array
+    {
+        $workspace = $user->currentWorkspace ?? $user->personalWorkspace();
+        abort_if($workspace === null, 403);
+
+        return $this->forWorkspace($workspace, $period);
+    }
+
+    private function sumType(Workspace $workspace, TransactionType $type, FinancialPeriod $period): int
     {
         return (int) Transaction::query()
-            ->where('user_id', $user->id)
+            ->inWorkspace($workspace)
             ->where('type', $type->value)
             ->where('is_scheduled', false)
             ->whereBetween('occurred_on', [$period->start->toDateString(), $period->end->toDateString()])

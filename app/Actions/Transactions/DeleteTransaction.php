@@ -2,9 +2,11 @@
 
 namespace App\Actions\Transactions;
 
+use App\Actions\Activity\LogActivity;
 use App\Enums\TransactionType;
 use App\Models\Account;
 use App\Models\Transaction;
+use App\Support\Money;
 use Illuminate\Support\Facades\DB;
 
 final class DeleteTransaction
@@ -23,7 +25,7 @@ final class DeleteTransaction
                 sort($lockIds);
 
                 $accounts = Account::query()
-                    ->where('user_id', $locked->user_id)
+                    ->inWorkspace($locked->workspace_id)
                     ->whereIn('id', $lockIds)
                     ->orderBy('id')
                     ->lockForUpdate()
@@ -47,7 +49,16 @@ final class DeleteTransaction
                 }
             }
 
+            $workspaceId = $locked->workspace_id;
+            $typeLabel = strtolower($locked->type->label());
+            $amountFormatted = Money::format($locked->amount);
+
             $locked->delete();
+
+            app(LogActivity::class)->handle($workspaceId, auth()->user(), 'transaction.deleted', null, [
+                'type_label' => $typeLabel,
+                'amount' => $amountFormatted,
+            ]);
         });
     }
 }

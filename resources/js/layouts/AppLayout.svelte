@@ -1,6 +1,6 @@
 <script lang="ts">
     import type { Snippet } from 'svelte';
-    import AppMobileLayout from '@/layouts/app/AppMobileLayout.svelte';
+    import AppShell from '@/layouts/app/AppShell.svelte';
     import type { BreadcrumbItem } from '@/types';
 
     let {
@@ -18,6 +18,6 @@
     );
 </script>
 
-<AppMobileLayout title={resolvedTitle}>
+<AppShell title={resolvedTitle}>
     {@render children?.()}
-</AppMobileLayout>
+</AppShell>

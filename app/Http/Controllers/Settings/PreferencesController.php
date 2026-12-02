@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Settings;
 
 use App\Enums\RetroEffects;
+use App\Enums\ThemeId;
 use App\Http\Controllers\Controller;
 use App\Models\Account;
 use App\Models\Budget;
@@ -11,9 +12,11 @@ use App\Models\Debt;
 use App\Models\SavingGoal;
 use App\Models\Transaction;
 use App\Models\User;
+use App\Models\Workspace;
 use DateTimeZone;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -28,6 +31,7 @@ class PreferencesController extends Controller
             'timezone' => ['sometimes', 'string', Rule::in(DateTimeZone::listIdentifiers())],
             'period_start_day' => ['sometimes', 'integer', 'min:1', 'max:28'],
             'retro_effects' => ['sometimes', Rule::enum(RetroEffects::class)],
+            'theme' => ['sometimes', Rule::enum(ThemeId::class)],
             'hide_balance' => ['sometimes', 'boolean'],
         ]);
 
@@ -43,6 +47,9 @@ class PreferencesController extends Controller
     {
         /** @var User $user */
         $user = $request->user();
+        $workspace = Workspace::current();
+        abort_unless($workspace !== null, 403);
+        Gate::authorize('update', $workspace);
 
         $payload = [
             'exported_at' => now()->toIso8601String(),
@@ -52,12 +59,19 @@ class PreferencesController extends Controller
                 'timezone' => $user->timezone,
                 'period_start_day' => $user->period_start_day,
             ],
-            'accounts' => Account::query()->where('user_id', $user->id)->get(),
-            'categories' => Category::query()->where('user_id', $user->id)->get(),
-            'transactions' => Transaction::query()->where('user_id', $user->id)->get(),
-            'budgets' => Budget::query()->where('user_id', $user->id)->get(),
-            'debts' => Debt::query()->where('user_id', $user->id)->get(),
-            'saving_goals' => SavingGoal::query()->where('user_id', $user->id)->with('entries')->get(),
+            'workspace' => [
+                'id' => $workspace->id,
+                'name' => $workspace->name,
+                'type' => $workspace->type->value,
+                'timezone' => $workspace->timezone,
+                'period_start_day' => $workspace->period_start_day,
+            ],
+            'accounts' => Account::query()->inWorkspace($workspace)->get(),
+            'categories' => Category::query()->inWorkspace($workspace)->get(),
+            'transactions' => Transaction::query()->inWorkspace($workspace)->get(),
+            'budgets' => Budget::query()->inWorkspace($workspace)->get(),
+            'debts' => Debt::query()->inWorkspace($workspace)->get(),
+            'saving_goals' => SavingGoal::query()->inWorkspace($workspace)->with('entries')->get(),
         ];
 
         $filename = 'kaskuno-export-'.now()->format('Y-m-d').'.json';

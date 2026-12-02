@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Settings\ChannelLinkController;
 use App\Http\Controllers\Settings\PreferencesController;
 use App\Http\Controllers\Settings\ProfileController;
 use App\Http\Controllers\Settings\SecurityController;
@@ -28,6 +29,12 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     Route::put('settings/preferences', [PreferencesController::class, 'update'])->name('preferences.update');
     Route::get('settings/export', [PreferencesController::class, 'export'])->name('settings.export');
+
+    Route::get('settings/channels', [ChannelLinkController::class, 'index'])->name('channels.edit');
+    Route::post('settings/channels/code', [ChannelLinkController::class, 'storeCode'])->name('channels.code');
+    Route::put('settings/channels/{identity}', [ChannelLinkController::class, 'update'])->name('channels.update');
+    Route::post('settings/channels/{identity}/test', [ChannelLinkController::class, 'test'])->name('channels.test');
+    Route::delete('settings/channels/{identity}', [ChannelLinkController::class, 'destroy'])->name('channels.destroy');
 });
 
 Route::get('.well-known/passkey-endpoints', function () {

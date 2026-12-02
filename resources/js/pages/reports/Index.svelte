@@ -61,6 +61,39 @@
             report.previous_period.expense,
         ),
     );
+
+    let activeBarInfo = $state<string | null>(null);
+
+    const chartBars = $derived([
+        {
+            id: 'cur-in',
+            label: 'Periode ini · Masuk',
+            value: report.period.income,
+            x: 20,
+            fill: 'var(--teal)',
+        },
+        {
+            id: 'cur-out',
+            label: 'Periode ini · Keluar',
+            value: report.period.expense,
+            x: 75,
+            fill: 'var(--brick)',
+        },
+        {
+            id: 'prev-in',
+            label: 'Periode lalu · Masuk',
+            value: report.previous_period.income,
+            x: 160,
+            fill: 'var(--olive)',
+        },
+        {
+            id: 'prev-out',
+            label: 'Periode lalu · Keluar',
+            value: report.previous_period.expense,
+            x: 215,
+            fill: 'var(--mustard)',
+        },
+    ]);
 </script>
 
 <AppHead title="Laporan" />
@@ -83,6 +116,7 @@
         </a>
     </WindowCard>
 
+    <div class="grid grid-cols-1 gap-4 lg:grid-cols-2 lg:items-start">
     <WindowCard
         title={`Arus Kas (${formatDate(report.period.start)}–${formatDate(report.period.end)})`}
         tone="mustard"
@@ -111,45 +145,37 @@
             class="mt-3 w-full border-2 border-ink bg-paper p-2"
             aria-label="Grafik perbandingan periode ini dan sebelumnya"
         >
-            <rect
-                x="20"
-                y={80 - Math.round((report.period.income / maxBar) * 65)}
-                width="45"
-                height={Math.max(2, Math.round((report.period.income / maxBar) * 65))}
-                fill="#2F7F79"
-                stroke="#2B2118"
-                stroke-width="2"
-            />
-            <rect
-                x="75"
-                y={80 - Math.round((report.period.expense / maxBar) * 65)}
-                width="45"
-                height={Math.max(2, Math.round((report.period.expense / maxBar) * 65))}
-                fill="#B8442F"
-                stroke="#2B2118"
-                stroke-width="2"
-            />
-            <rect
-                x="160"
-                y={80 - Math.round((report.previous_period.income / maxBar) * 65)}
-                width="45"
-                height={Math.max(2, Math.round((report.previous_period.income / maxBar) * 65))}
-                fill="#5B7F3A"
-                stroke="#2B2118"
-                stroke-width="2"
-            />
-            <rect
-                x="215"
-                y={80 - Math.round((report.previous_period.expense / maxBar) * 65)}
-                width="45"
-                height={Math.max(2, Math.round((report.previous_period.expense / maxBar) * 65))}
-                fill="#E0A526"
-                stroke="#2B2118"
-                stroke-width="2"
-            />
+            {#each chartBars as bar (bar.id)}
+                {@const barHeight = Math.max(
+                    2,
+                    Math.round((bar.value / maxBar) * 65),
+                )}
+                {@const summary = `${bar.label}: ${formatMoney(bar.value)}`}
+                <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+                <rect
+                    x={bar.x}
+                    y={80 - barHeight}
+                    width="45"
+                    height={barHeight}
+                    fill={bar.fill}
+                    stroke="var(--frame)"
+                    stroke-width="2"
+                    tabindex="0"
+                    role="img"
+                    aria-label={summary}
+                    onfocus={() => (activeBarInfo = summary)}
+                    onmouseenter={() => (activeBarInfo = summary)}
+                    onblur={() => (activeBarInfo = null)}
+                    onmouseleave={() => (activeBarInfo = null)}
+                    class="cursor-pointer focus:outline-none"
+                >
+                    <title>{summary}</title>
+                </rect>
+            {/each}
         </svg>
-        <p class="mt-1 text-[10px] text-ink-soft">
-            Kiri: Periode ini (Masuk/Keluar) · Kanan: Periode lalu
+        <p class="mt-1 text-[10px] text-ink-soft" aria-live="polite">
+            {activeBarInfo ??
+                'Kiri: Periode ini (Masuk/Keluar) · Kanan: Periode lalu'}
         </p>
     </WindowCard>
 
@@ -178,4 +204,5 @@
             </div>
         {/if}
     </WindowCard>
+    </div>
 </div>

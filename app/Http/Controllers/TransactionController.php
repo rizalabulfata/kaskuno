@@ -10,6 +10,8 @@ use App\Http\Requests\Transactions\UpdateTransactionRequest;
 use App\Models\Account;
 use App\Models\Category;
 use App\Models\Transaction;
+use App\Models\Workspace;
+use App\Models\WorkspaceMember;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -23,46 +25,78 @@ class TransactionController extends Controller
         Gate::authorize('viewAny', Transaction::class);
 
         $user = $request->user();
-        abort_unless($user !== null, 403);
+        $workspace = Workspace::current();
+        abort_unless($user !== null && $workspace !== null, 403);
 
         $search = $request->string('q')->trim()->toString();
         $type = $request->string('type')->trim()->toString();
         $accountId = $request->integer('account_id');
         $categoryId = $request->integer('category_id');
+        $createdBy = $request->integer('created_by');
         $from = $request->string('from')->trim()->toString();
         $to = $request->string('to')->trim()->toString();
+        $sort = $request->string('sort')->trim()->toString();
+        $dir = $request->string('dir')->trim()->toString();
+
+        $sort = in_array($sort, ['date', 'amount'], true) ? $sort : 'date';
+        $dir = in_array($dir, ['asc', 'desc'], true) ? $dir : 'desc';
 
         $query = Transaction::query()
-            ->where('user_id', $user->id)
-            ->with(['account:id,name,color', 'toAccount:id,name,color', 'category:id,name,color,type'])
+            ->inWorkspace($workspace)
+            ->with([
+                'account:id,name,color',
+                'toAccount:id,name,color',
+                'category:id,name,color,type',
+                'user:id,name',
+                'attachments:id,attachable_type,attachable_id,thumb_path',
+                'captureDraft:id,transaction_id,source,input_type',
+            ])
             ->when($search !== '', fn ($q) => $q->where('note', 'like', "%{$search}%"))
             ->when($type !== '', fn ($q) => $q->where('type', $type))
             ->when($accountId > 0, fn ($q) => $q->where(fn ($sub) => $sub->where('account_id', $accountId)->orWhere('to_account_id', $accountId)))
             ->when($categoryId > 0, fn ($q) => $q->where('category_id', $categoryId))
+            ->when($createdBy > 0, fn ($q) => $q->where('user_id', $createdBy))
             ->when($from !== '', fn ($q) => $q->whereDate('occurred_on', '>=', $from))
-            ->when($to !== '', fn ($q) => $q->whereDate('occurred_on', '<=', $to))
-            ->orderByDesc('occurred_on')
-            ->orderByDesc('id');
+            ->when($to !== '', fn ($q) => $q->whereDate('occurred_on', '<=', $to));
+
+        if ($sort === 'amount') {
+            $query->orderBy('amount', $dir)->orderBy('id', $dir);
+        } else {
+            $query->orderBy('occurred_on', $dir)->orderBy('id', $dir);
+        }
 
         $paginator = $query->cursorPaginate(30)->withQueryString();
 
-        $items = collect($paginator->items())->map(fn (Transaction $t): array => [
-            'id' => $t->id,
-            'type' => $t->type->value,
-            'type_label' => $t->type->label(),
-            'amount' => $t->amount,
-            'occurred_on' => $t->occurred_on->toDateString(),
-            'note' => $t->note,
-            'is_scheduled' => $t->is_scheduled,
-            'debt_id' => $t->debt_id,
-            'account_id' => $t->account_id,
-            'account_name' => $t->account->name,
-            'to_account_id' => $t->to_account_id,
-            'to_account_name' => $t->toAccount?->name,
-            'category_id' => $t->category_id,
-            'category_name' => $t->category?->name,
-            'category_color' => $t->category?->color,
-        ])->values();
+        $items = collect($paginator->items())->map(function (Transaction $t): array {
+            $firstAttachment = $t->attachments->first();
+
+            return [
+                'id' => $t->id,
+                'type' => $t->type->value,
+                'type_label' => $t->type->label(),
+                'amount' => $t->amount,
+                'occurred_on' => $t->occurred_on->toDateString(),
+                'note' => $t->note,
+                'is_scheduled' => $t->is_scheduled,
+                'debt_id' => $t->debt_id,
+                'account_id' => $t->account_id,
+                'account_name' => $t->account->name,
+                'to_account_id' => $t->to_account_id,
+                'to_account_name' => $t->toAccount?->name,
+                'category_id' => $t->category_id,
+                'category_name' => $t->category?->name,
+                'category_color' => $t->category?->color,
+                'created_by_id' => $t->user_id,
+                'created_by_name' => $t->user?->name,
+                'source_label' => $t->captureDraft?->source->label(),
+                'is_ocr' => $t->captureDraft?->input_type === 'image',
+                'attachment' => $firstAttachment !== null ? [
+                    'id' => $firstAttachment->id,
+                    'url' => $firstAttachment->signedUrl(),
+                    'thumb_url' => $firstAttachment->signedUrl().'&thumb=1',
+                ] : null,
+            ];
+        })->values();
 
         return Inertia::render('transactions/Index', [
             'transactions' => $items,
@@ -72,20 +106,33 @@ class TransactionController extends Controller
                 'type' => $type,
                 'account_id' => $accountId > 0 ? $accountId : null,
                 'category_id' => $categoryId > 0 ? $categoryId : null,
+                'created_by' => $createdBy > 0 ? $createdBy : null,
                 'from' => $from,
                 'to' => $to,
+                'sort' => $sort,
+                'dir' => $dir,
             ],
             'accounts' => Account::query()
-                ->where('user_id', $user->id)
+                ->inWorkspace($workspace)
                 ->active()
                 ->orderBy('sort_order')
                 ->get(['id', 'name', 'balance']),
             'categories' => Category::query()
-                ->where('user_id', $user->id)
+                ->inWorkspace($workspace)
                 ->where('is_system', false)
                 ->active()
                 ->orderBy('sort_order')
                 ->get(['id', 'name', 'type', 'color']),
+            'members' => WorkspaceMember::query()
+                ->where('workspace_id', $workspace->id)
+                ->with('user:id,name')
+                ->orderBy('id')
+                ->get()
+                ->map(fn (WorkspaceMember $m): array => [
+                    'id' => $m->user_id,
+                    'name' => $m->user->name,
+                ])
+                ->values(),
         ]);
     }
 
@@ -94,11 +141,12 @@ class TransactionController extends Controller
         Gate::authorize('create', Transaction::class);
 
         $user = $request->user();
-        abort_unless($user !== null, 403);
+        $workspace = Workspace::current();
+        abort_unless($user !== null && $workspace !== null, 403);
 
         /** @var array{type: string, account_id: int, to_account_id?: int|null, category_id?: int|null, amount: int, occurred_on: string, note?: string|null, idempotency_key?: string|null} $validated */
         $validated = $request->validated();
-        $action->handle($user, $validated);
+        $action->handle($user, $workspace, $validated);
 
         return back()->with('toast', [
             'type' => 'success',

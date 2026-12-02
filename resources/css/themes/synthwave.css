@@ -1,0 +1,120 @@
+[data-theme='synthwave'] {
+    --paper: #faf5ff;
+    --paper-2: #ffffff;
+    --ink: #2e1065;
+    --ink-soft: #5b21b6;
+    --frame: #7c3aed;
+    --teal: #0e7490;
+    --brick: #be185d;
+    --mustard: #f59e0b;
+    --olive: #15803d;
+    --plum: #7e22ce;
+
+    --background: var(--paper);
+    --foreground: var(--ink);
+    --card: var(--paper-2);
+    --card-foreground: var(--ink);
+    --popover: var(--paper-2);
+    --popover-foreground: var(--ink);
+    --primary: var(--teal);
+    --primary-foreground: #ffffff;
+    --secondary: #ede9fe;
+    --secondary-foreground: var(--ink);
+    --muted: #ede9fe;
+    --muted-foreground: var(--ink-soft);
+    --accent: var(--mustard);
+    --accent-foreground: #2e1065;
+    --destructive: var(--brick);
+    --destructive-foreground: #ffffff;
+    --border: var(--frame);
+    --input: var(--frame);
+    --ring: var(--teal);
+    --chart-1: var(--teal);
+    --chart-2: var(--brick);
+    --chart-3: var(--mustard);
+    --chart-4: var(--olive);
+    --chart-5: var(--plum);
+    --sidebar: var(--paper-2);
+    --sidebar-foreground: var(--ink);
+    --sidebar-primary: var(--teal);
+    --sidebar-primary-foreground: #ffffff;
+    --sidebar-accent: #ede9fe;
+    --sidebar-accent-foreground: var(--ink);
+    --sidebar-border: var(--frame);
+    --sidebar-ring: var(--teal);
+
+    --bw: 2px;
+    --radius: 4px;
+    --shadow: 3px 3px 0 var(--frame);
+    --shadow-sm: 2px 2px 0 var(--frame);
+    --bevel: inset 1px 1px 0 rgb(255 255 255 / 0.5), 2px 2px 0 var(--frame);
+    --frame-style: solid;
+
+    --font-display: 'IBM Plex Mono', ui-monospace, monospace;
+    --font-body: 'IBM Plex Mono', ui-monospace, monospace;
+    --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
+    --display-transform: uppercase;
+    --display-tracking: 0.04em;
+    --display-weight: 700;
+
+    --titlebar-bg: #2e1065;
+    --titlebar-fg: #f5f3ff;
+    --chrome-dots: block;
+    --marquee: flex;
+    --progress-gap: 2px;
+    --progress-radius: 0px;
+    --icon-linecap: square;
+    --icon-stroke: 2.2;
+
+    --fx-image: repeating-linear-gradient(0deg, rgb(124 58 237 / 0.14) 0 1px, transparent 1px 3px);
+    --fx-opacity-full: 0.25;
+    --fx-opacity-light: 0.12;
+    --motion-fast: 100ms;
+    --motion-ease: steps(4);
+    --meta-theme-color: #faf5ff;
+}
+
+[data-theme='synthwave'].dark {
+    --paper: #160d28;
+    --paper-2: #22153d;
+    --ink: #fdf4ff;
+    --ink-soft: #d8b4fe;
+    --frame: #a855f7;
+    --teal: #22d3ee;
+    --brick: #f472b6;
+    --mustard: #facc15;
+    --olive: #4ade80;
+    --plum: #c084fc;
+
+    --background: var(--paper);
+    --foreground: var(--ink);
+    --card: var(--paper-2);
+    --card-foreground: var(--ink);
+    --popover: var(--paper-2);
+    --popover-foreground: var(--ink);
+    --primary: var(--teal);
+    --primary-foreground: #160d28;
+    --secondary: #321f58;
+    --secondary-foreground: var(--ink);
+    --muted: #321f58;
+    --muted-foreground: var(--ink-soft);
+    --accent: var(--mustard);
+    --accent-foreground: #160d28;
+    --destructive: var(--brick);
+    --destructive-foreground: #160d28;
+    --border: var(--frame);
+    --input: var(--frame);
+    --ring: var(--teal);
+    --sidebar: var(--paper-2);
+    --sidebar-foreground: var(--ink);
+    --sidebar-primary: var(--teal);
+    --sidebar-primary-foreground: #160d28;
+    --sidebar-accent: #321f58;
+    --sidebar-accent-foreground: var(--ink);
+    --sidebar-border: var(--frame);
+    --sidebar-ring: var(--teal);
+
+    --titlebar-bg: #3b1764;
+    --titlebar-fg: #fdf4ff;
+    --meta-theme-color: #160d28;
+}

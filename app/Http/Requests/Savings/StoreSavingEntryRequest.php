@@ -3,6 +3,8 @@
 namespace App\Http\Requests\Savings;
 
 use App\Enums\SavingEntryType;
+use App\Models\SavingGoal;
+use App\Models\Workspace;
 use App\Support\Money;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -19,7 +21,9 @@ class StoreSavingEntryRequest extends FormRequest
      */
     public function rules(): array
     {
-        $userId = $this->user()?->id;
+        /** @var SavingGoal|null $saving */
+        $saving = $this->route('saving');
+        $workspaceId = $saving->workspace_id ?? Workspace::current()?->id;
 
         return [
             'type' => ['required', Rule::enum(SavingEntryType::class)],
@@ -28,7 +32,7 @@ class StoreSavingEntryRequest extends FormRequest
             'account_id' => [
                 'nullable',
                 'integer',
-                Rule::exists('accounts', 'id')->where('user_id', $userId),
+                Rule::exists('accounts', 'id')->where('workspace_id', $workspaceId),
             ],
             'note' => ['nullable', 'string', 'max:255'],
         ];

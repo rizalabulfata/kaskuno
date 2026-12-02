@@ -2,25 +2,39 @@
 
 namespace App\Console\Commands;
 
+use App\Enums\WorkspaceType;
 use App\Models\Account;
+use App\Models\Workspace;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 class ReconcileAccountsCommand extends Command
 {
-    protected $signature = 'accounts:reconcile {--user= : Reconcile accounts for a specific user ID} {--dry-run : Only report discrepancies without updating}';
+    protected $signature = 'accounts:reconcile {--workspace= : Reconcile accounts for a specific workspace ID} {--user= : Reconcile accounts for a user personal workspace} {--dry-run : Only report discrepancies without updating}';
 
     protected $description = 'Recalculate and reconcile cached account balances from transactions and saving entries';
 
     public function handle(): int
     {
+        $workspaceId = $this->option('workspace');
         $userId = $this->option('user');
         $dryRun = (bool) $this->option('dry-run');
 
         $query = Account::query();
-        if ($userId !== null) {
-            $query->where('user_id', (int) $userId);
+        if ($workspaceId !== null) {
+            $query->inWorkspace((int) $workspaceId);
+        } elseif ($userId !== null) {
+            $personal = Workspace::query()
+                ->where('owner_id', (int) $userId)
+                ->where('type', WorkspaceType::Personal->value)
+                ->first();
+
+            if ($personal !== null) {
+                $query->inWorkspace($personal);
+            } else {
+                $query->where('user_id', (int) $userId);
+            }
         }
 
         $mismatches = 0;

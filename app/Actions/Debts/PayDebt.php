@@ -2,6 +2,7 @@
 
 namespace App\Actions\Debts;
 
+use App\Actions\Activity\LogActivity;
 use App\Actions\Categories\SeedDefaultCategories;
 use App\Actions\Transactions\CreateTransaction;
 use App\Enums\CategoryType;
@@ -11,6 +12,8 @@ use App\Enums\TransactionType;
 use App\Models\Category;
 use App\Models\Debt;
 use App\Models\User;
+use App\Models\Workspace;
+use App\Support\Money;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -50,7 +53,9 @@ final class PayDebt
                 ]);
             }
 
-            $this->seedDefaultCategories->handle($user);
+            /** @var Workspace $workspace */
+            $workspace = $locked->workspace;
+            $this->seedDefaultCategories->handle($workspace, $user);
 
             $isPayable = $locked->direction === DebtDirection::Payable;
             $categoryName = $isPayable ? 'Bayar Hutang' : 'Terima Piutang';
@@ -58,12 +63,12 @@ final class PayDebt
 
             /** @var Category $category */
             $category = Category::query()
-                ->where('user_id', $user->id)
+                ->inWorkspace($workspace)
                 ->where('type', $categoryType->value)
                 ->where('name', $categoryName)
                 ->firstOrFail();
 
-            $this->createTransaction->handle($user, [
+            $this->createTransaction->handle($user, $workspace, [
                 'type' => $isPayable ? TransactionType::Expense : TransactionType::Income,
                 'account_id' => $data['account_id'],
                 'category_id' => $category->id,
@@ -79,6 +84,11 @@ final class PayDebt
                 $locked->paid_at = Carbon::now();
             }
             $locked->save();
+
+            app(LogActivity::class)->handle($workspace, $user, 'debt.paid', $locked, [
+                'counterparty' => $locked->counterparty,
+                'amount' => Money::format($data['amount']),
+            ]);
 
             return $locked;
         });

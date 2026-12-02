@@ -5,10 +5,13 @@ namespace App\Http\Controllers\Settings;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Settings\ProfileDeleteRequest;
 use App\Http\Requests\Settings\ProfileUpdateRequest;
+use App\Models\User;
+use App\Models\Workspace;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -48,7 +51,20 @@ class ProfileController extends Controller
      */
     public function destroy(ProfileDeleteRequest $request): RedirectResponse
     {
+        /** @var User $user */
         $user = $request->user();
+
+        $ownsSharedWorkspace = Workspace::query()
+            ->where('owner_id', $user->id)
+            ->withCount('members')
+            ->get()
+            ->contains(fn (Workspace $workspace): bool => ($workspace->members_count ?? 0) > 1);
+
+        if ($ownsSharedWorkspace) {
+            throw ValidationException::withMessages([
+                'password' => 'Pindahkan kepemilikan atau hapus workspace bersama terlebih dahulu sebelum menghapus akun.',
+            ]);
+        }
 
         Auth::logout();
 

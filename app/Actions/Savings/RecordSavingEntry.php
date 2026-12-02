@@ -2,11 +2,13 @@
 
 namespace App\Actions\Savings;
 
+use App\Actions\Activity\LogActivity;
 use App\Enums\SavingEntryType;
 use App\Enums\SavingGoalStatus;
 use App\Models\Account;
 use App\Models\SavingEntry;
 use App\Models\SavingGoal;
+use App\Support\Money;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -43,7 +45,7 @@ final class RecordSavingEntry
             if ($accountId !== null) {
                 /** @var Account|null $account */
                 $account = Account::query()
-                    ->where('user_id', $lockedGoal->user_id)
+                    ->inWorkspace($lockedGoal->workspace_id)
                     ->whereKey($accountId)
                     ->lockForUpdate()
                     ->first();
@@ -83,6 +85,12 @@ final class RecordSavingEntry
             }
 
             $lockedGoal->save();
+
+            app(LogActivity::class)->handle($lockedGoal->workspace_id, auth()->user(), 'saving_entry.recorded', $entry, [
+                'entry_type' => $type === SavingEntryType::Deposit ? 'setoran' : 'penarikan',
+                'name' => $lockedGoal->name,
+                'amount' => Money::format($data['amount']),
+            ]);
 
             return $entry;
         });

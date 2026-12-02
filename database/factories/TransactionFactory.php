@@ -7,6 +7,7 @@ use App\Models\Account;
 use App\Models\Category;
 use App\Models\Transaction;
 use App\Models\User;
+use App\Models\Workspace;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**
@@ -19,6 +20,7 @@ class TransactionFactory extends Factory
     public function definition(): array
     {
         return [
+            'workspace_id' => null,
             'user_id' => User::factory(),
             'account_id' => Account::factory(),
             'to_account_id' => null,
@@ -29,5 +31,12 @@ class TransactionFactory extends Factory
             'note' => fake()->optional()->sentence(3),
             'is_scheduled' => false,
         ];
+    }
+
+    public function forWorkspace(Workspace $workspace): static
+    {
+        return $this->state(fn (): array => [
+            'workspace_id' => $workspace->id,
+        ]);
     }
 }

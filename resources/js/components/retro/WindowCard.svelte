@@ -35,23 +35,28 @@
 </script>
 
 <section
-    class="retro-shadow overflow-hidden rounded-sm border-2 border-ink bg-paper-2 {className}"
+    class="frame elevate radius-theme overflow-hidden bg-paper-2 {className}"
 >
     <header
-        class="flex items-center justify-between gap-2 border-b-2 border-ink px-3 py-1.5 {toneClasses[
-            tone
-        ]}"
+        style={tone === 'teal'
+            ? 'background: var(--titlebar-bg); color: var(--titlebar-fg);'
+            : undefined}
+        class="flex items-center justify-between gap-2 border-b-[length:var(--bw)] border-frame px-3 py-1.5 {tone ===
+        'teal'
+            ? ''
+            : toneClasses[tone]}"
     >
         <div class="flex min-w-0 items-center gap-2">
             <span
                 class="flex shrink-0 items-center gap-1"
+                style="display: var(--chrome-dots);"
                 aria-hidden="true"
             >
-                <span class="h-2.5 w-2.5 border border-ink bg-paper-2"></span>
-                <span class="h-2.5 w-2.5 border border-ink bg-paper-2"></span>
+                <span class="inline-block h-2.5 w-2.5 border border-frame bg-paper-2"></span>
+                <span class="inline-block h-2.5 w-2.5 border border-frame bg-paper-2"></span>
             </span>
             <h2
-                class="truncate font-pixel text-lg leading-none tracking-wide uppercase"
+                class="font-display truncate text-lg leading-none"
             >
                 {title}
             </h2>
@@ -64,13 +69,14 @@
                     type="button"
                     onclick={onclose}
                     aria-label="Tutup"
-                    class="flex h-6 w-6 items-center justify-center border border-ink bg-paper-2 text-ink transition-transform active:translate-y-0.5"
+                    class="flex h-6 w-6 items-center justify-center border border-frame bg-paper-2 text-ink transition-transform active:translate-y-0.5"
                 >
                     <PixelIcon name="close" size={14} />
                 </button>
             {:else}
                 <span
-                    class="h-2.5 w-2.5 border border-ink bg-paper-2"
+                    class="h-2.5 w-2.5 border border-frame bg-paper-2"
+                    style="display: var(--chrome-dots);"
                     aria-hidden="true"
                 ></span>
             {/if}

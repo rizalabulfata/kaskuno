@@ -2,6 +2,8 @@
 
 namespace Tests\Unit;
 
+use App\Enums\WorkspaceType;
+use App\Models\Workspace;
 use App\Support\FinancialPeriod;
 use Carbon\CarbonImmutable;
 use InvalidArgumentException;
@@ -52,5 +54,23 @@ class FinancialPeriodTest extends TestCase
     {
         $this->expectException(InvalidArgumentException::class);
         FinancialPeriod::forDate(CarbonImmutable::now('Asia/Jakarta'), startDay: 29);
+    }
+
+    public function test_for_workspace_uses_workspace_timezone_and_start_day(): void
+    {
+        $workspace = new Workspace([
+            'name' => 'Keluarga',
+            'type' => WorkspaceType::Family,
+            'timezone' => 'Asia/Makassar',
+            'period_start_day' => 15,
+        ]);
+
+        $ref = CarbonImmutable::parse('2026-04-10 09:00:00', 'Asia/Makassar');
+        $period = FinancialPeriod::forWorkspace($workspace, $ref);
+
+        $this->assertSame('Asia/Makassar', $period->timezone);
+        $this->assertSame(15, $period->startDay);
+        $this->assertSame('2026-03-15', $period->start->toDateString());
+        $this->assertSame('2026-04-14', $period->end->toDateString());
     }
 }

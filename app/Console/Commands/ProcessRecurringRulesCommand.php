@@ -21,10 +21,13 @@ class ProcessRecurringRulesCommand extends Command
         RecurringRule::query()
             ->where('is_active', true)
             ->where('auto_post', true)
-            ->with('user')
+            ->with(['user', 'workspace.owner'])
             ->chunkById(100, function ($rules) use (&$processed, $createTransaction): void {
                 foreach ($rules as $rule) {
-                    $today = CarbonImmutable::now($rule->user->timezone)->toDateString();
+                    $workspace = $rule->workspace;
+                    $actor = $rule->user ?? $workspace->owner;
+                    $timezone = $workspace->timezone ?: 'Asia/Jakarta';
+                    $today = CarbonImmutable::now($timezone)->toDateString();
                     $dueDate = $rule->next_run_on->toDateString();
 
                     if ($dueDate > $today) {
@@ -35,7 +38,7 @@ class ProcessRecurringRulesCommand extends Command
                         continue;
                     }
 
-                    $createTransaction->handle($rule->user, [
+                    $createTransaction->handle($actor, $workspace, [
                         'type' => $rule->type,
                         'account_id' => $rule->account_id,
                         'to_account_id' => $rule->to_account_id,

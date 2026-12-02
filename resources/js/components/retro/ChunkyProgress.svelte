@@ -26,14 +26,14 @@
     aria-valuenow={clamped}
     aria-valuemin={0}
     aria-valuemax={100}
-    class="grid gap-1 border-2 border-ink bg-paper p-1"
+    class="frame grid bg-paper p-1"
+    style="gap: var(--progress-gap); border-radius: var(--progress-radius);"
     style:grid-template-columns={`repeat(${segments}, minmax(0, 1fr))`}
 >
     {#each Array.from({ length: segments }, (_, i) => i) as index (index)}
         <span
-            class="h-3 border border-ink {index < filledCount
-                ? fillClass
-                : 'bg-paper-2'}"
+            class="h-3 {index < filledCount ? fillClass : 'bg-paper-2'}"
+            style="border-radius: var(--progress-radius);"
         ></span>
     {/each}
 </div>

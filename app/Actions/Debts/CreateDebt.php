@@ -2,6 +2,7 @@
 
 namespace App\Actions\Debts;
 
+use App\Actions\Activity\LogActivity;
 use App\Actions\Categories\SeedDefaultCategories;
 use App\Actions\Transactions\CreateTransaction;
 use App\Enums\CategoryType;
@@ -11,6 +12,8 @@ use App\Enums\TransactionType;
 use App\Models\Category;
 use App\Models\Debt;
 use App\Models\User;
+use App\Models\Workspace;
+use App\Support\Money;
 use Illuminate\Support\Facades\DB;
 
 final class CreateDebt
@@ -33,15 +36,16 @@ final class CreateDebt
      *     account_id?: int|null,
      * }  $data
      */
-    public function handle(User $user, array $data): Debt
+    public function handle(User $actor, Workspace $workspace, array $data): Debt
     {
         $direction = $data['direction'] instanceof DebtDirection
             ? $data['direction']
             : DebtDirection::from($data['direction']);
 
-        return DB::transaction(function () use ($user, $data, $direction): Debt {
+        return DB::transaction(function () use ($actor, $workspace, $data, $direction): Debt {
             $debt = Debt::query()->create([
-                'user_id' => $user->id,
+                'workspace_id' => $workspace->id,
+                'user_id' => $actor->id,
                 'direction' => $direction,
                 'counterparty' => $data['counterparty'],
                 'principal' => $data['principal'],
@@ -55,7 +59,7 @@ final class CreateDebt
             ]);
 
             if (! empty($data['account_id'])) {
-                $this->seedDefaultCategories->handle($user);
+                $this->seedDefaultCategories->handle($workspace, $actor);
 
                 $isPayable = $direction === DebtDirection::Payable;
                 $categoryName = $isPayable ? 'Pinjaman Diterima' : 'Pinjaman Diberikan';
@@ -63,12 +67,12 @@ final class CreateDebt
 
                 /** @var Category $category */
                 $category = Category::query()
-                    ->where('user_id', $user->id)
+                    ->inWorkspace($workspace)
                     ->where('type', $categoryType->value)
                     ->where('name', $categoryName)
                     ->firstOrFail();
 
-                $this->createTransaction->handle($user, [
+                $this->createTransaction->handle($actor, $workspace, [
                     'type' => $isPayable ? TransactionType::Income : TransactionType::Expense,
                     'account_id' => (int) $data['account_id'],
                     'category_id' => $category->id,
@@ -78,6 +82,12 @@ final class CreateDebt
                     'debt_id' => $debt->id,
                 ]);
             }
+
+            app(LogActivity::class)->handle($workspace, $actor, 'debt.created', $debt, [
+                'direction' => strtolower($direction->label()),
+                'counterparty' => $data['counterparty'],
+                'amount' => Money::format($data['principal']),
+            ]);
 
             return $debt;
         });

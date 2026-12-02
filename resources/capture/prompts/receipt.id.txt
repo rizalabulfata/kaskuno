@@ -1,0 +1,19 @@
+Ekstrak data struk belanja atau bukti transfer Indonesia dari gambar ini.
+Kembalikan HANYA JSON valid dengan skema persis berikut:
+{
+  "merchant": "string|null",
+  "date": "YYYY-MM-DD|null",
+  "time": "HH:MM|null",
+  "currency": "IDR",
+  "subtotal": integer|null,
+  "tax": integer|null,
+  "service": integer|null,
+  "discount": integer|null,
+  "total": integer|null,
+  "payment_method": "string|null (mis. Tunai, QRIS, GoPay, OVO, Debit BCA)",
+  "items": [
+    {"name": "string", "qty": number, "unit_price": integer, "total": integer}
+  ],
+  "confidence": integer (0-100)
+}
+Semua nominal dalam integer Rupiah tanpa titik/koma. Jika tidak yakin atau bukan struk, isi total=null dan confidence rendah.

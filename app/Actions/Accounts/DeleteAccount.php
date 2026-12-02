@@ -15,8 +15,11 @@ final class DeleteAccount
     public function handle(Account $account): void
     {
         $hasTransactions = Schema::hasTable('transactions') && DB::table('transactions')
-            ->where('account_id', $account->id)
-            ->orWhere('to_account_id', $account->id)
+            ->where('workspace_id', $account->workspace_id)
+            ->where(function ($query) use ($account): void {
+                $query->where('account_id', $account->id)
+                    ->orWhere('to_account_id', $account->id);
+            })
             ->exists();
 
         $hasSavingEntries = Schema::hasTable('saving_entries') && DB::table('saving_entries')

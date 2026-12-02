@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Categories;
 
 use App\Enums\CategoryType;
+use App\Models\Workspace;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -18,7 +19,7 @@ class StoreCategoryRequest extends FormRequest
      */
     public function rules(): array
     {
-        $userId = $this->user()?->id;
+        $workspaceId = Workspace::current()?->id;
 
         return [
             'name' => [
@@ -26,7 +27,7 @@ class StoreCategoryRequest extends FormRequest
                 'string',
                 'max:80',
                 Rule::unique('categories', 'name')
-                    ->where('user_id', $userId)
+                    ->where('workspace_id', $workspaceId)
                     ->where('type', $this->input('type')),
             ],
             'type' => ['required', Rule::enum(CategoryType::class)],

@@ -21,6 +21,7 @@ final class DeleteCategory
         }
 
         $hasTransactions = Schema::hasTable('transactions') && DB::table('transactions')
+            ->where('workspace_id', $category->workspace_id)
             ->where('category_id', $category->id)
             ->exists();
 

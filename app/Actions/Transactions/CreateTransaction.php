@@ -2,10 +2,13 @@
 
 namespace App\Actions\Transactions;
 
+use App\Actions\Activity\LogActivity;
 use App\Enums\TransactionType;
 use App\Models\Account;
 use App\Models\Transaction;
 use App\Models\User;
+use App\Models\Workspace;
+use App\Support\Money;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -28,12 +31,12 @@ final class CreateTransaction
      *
      * @throws ValidationException
      */
-    public function handle(User $user, array $data): Transaction
+    public function handle(User $actor, Workspace $workspace, array $data): Transaction
     {
         $idempotencyKey = $data['idempotency_key'] ?? null;
         if ($idempotencyKey !== null && $idempotencyKey !== '') {
             $existing = Transaction::query()
-                ->where('user_id', $user->id)
+                ->where('user_id', $actor->id)
                 ->where('idempotency_key', $idempotencyKey)
                 ->first();
 
@@ -62,15 +65,16 @@ final class CreateTransaction
             ]);
         }
 
-        $today = CarbonImmutable::now($user->timezone)->toDateString();
+        $timezone = $workspace->timezone ?: 'Asia/Jakarta';
+        $today = CarbonImmutable::now($timezone)->toDateString();
         $isScheduled = $data['occurred_on'] > $today;
 
-        return DB::transaction(function () use ($user, $data, $type, $accountId, $toAccountId, $categoryId, $isScheduled, $idempotencyKey): Transaction {
+        return DB::transaction(function () use ($actor, $workspace, $data, $type, $accountId, $toAccountId, $categoryId, $isScheduled, $idempotencyKey): Transaction {
             $lockIds = array_values(array_unique(array_filter([$accountId, $toAccountId])));
             sort($lockIds);
 
             $accounts = Account::query()
-                ->where('user_id', $user->id)
+                ->inWorkspace($workspace)
                 ->whereIn('id', $lockIds)
                 ->orderBy('id')
                 ->lockForUpdate()
@@ -94,7 +98,8 @@ final class CreateTransaction
             }
 
             $transaction = Transaction::query()->create([
-                'user_id' => $user->id,
+                'workspace_id' => $workspace->id,
+                'user_id' => $actor->id,
                 'account_id' => $accountId,
                 'to_account_id' => $toAccountId,
                 'category_id' => $categoryId,
@@ -111,6 +116,12 @@ final class CreateTransaction
             if (! $isScheduled) {
                 $this->applyBalance($type, $data['amount'], $sourceAccount, $targetAccount);
             }
+
+            app(LogActivity::class)->handle($workspace, $actor, 'transaction.created', $transaction, [
+                'type_label' => strtolower($type->label()),
+                'amount' => Money::format($data['amount']),
+                'category' => $transaction->category->name ?? $type->label(),
+            ]);
 
             return $transaction;
         });

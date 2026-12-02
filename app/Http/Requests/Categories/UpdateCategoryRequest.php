@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Categories;
 
 use App\Models\Category;
+use App\Models\Workspace;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -18,9 +19,9 @@ class UpdateCategoryRequest extends FormRequest
      */
     public function rules(): array
     {
-        $userId = $this->user()?->id;
         /** @var Category|null $category */
         $category = $this->route('category');
+        $workspaceId = $category->workspace_id ?? Workspace::current()?->id;
 
         return [
             'name' => [
@@ -29,7 +30,7 @@ class UpdateCategoryRequest extends FormRequest
                 'string',
                 'max:80',
                 Rule::unique('categories', 'name')
-                    ->where('user_id', $userId)
+                    ->where('workspace_id', $workspaceId)
                     ->where('type', $category?->type->value)
                     ->ignore($category?->id),
             ],

@@ -1,4 +1,5 @@
 import type { Auth } from '@/types/auth';
+import type { CurrentWorkspace, WorkspaceSummary } from '@/types/workspace';
 
 // Extend ImportMeta interface for Vite...
 declare module 'vite/client' {
@@ -21,6 +22,8 @@ declare module '@inertiajs/core' {
         sharedPageProps: {
             name: string;
             auth: Auth;
+            workspace: CurrentWorkspace | null;
+            workspaces: WorkspaceSummary[];
             sidebarOpen: boolean;
             [key: string]: unknown;
         };

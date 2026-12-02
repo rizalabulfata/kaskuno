@@ -1,3 +1,5 @@
+import type { ThemeId } from '@/themes/registry';
+
 export type RetroEffects = 'full' | 'light' | 'off';
 
 export type User = {
@@ -10,6 +12,7 @@ export type User = {
     timezone?: string;
     period_start_day?: number;
     retro_effects?: RetroEffects;
+    theme?: ThemeId;
     hide_balance?: boolean;
     onboarded_at?: string | null;
     created_at: string;

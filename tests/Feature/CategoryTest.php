@@ -2,27 +2,33 @@
 
 namespace Tests\Feature;
 
+use App\Actions\Categories\MergeCategory;
 use App\Actions\Categories\SeedDefaultCategories;
 use App\Enums\CategoryType;
+use App\Enums\WorkspaceRole;
 use App\Models\Category;
 use App\Models\User;
+use App\Models\Workspace;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Validation\ValidationException;
+use Tests\Concerns\CreatesWorkspaces;
 use Tests\TestCase;
 
 class CategoryTest extends TestCase
 {
-    use RefreshDatabase;
+    use CreatesWorkspaces, RefreshDatabase;
 
     public function test_seed_default_categories_creates_indonesian_categories_idempotently(): void
     {
         $user = User::factory()->create();
+        $workspace = $this->workspaceFor($user);
         $seeder = new SeedDefaultCategories;
 
-        $seeder->handle($user);
-        $countFirst = Category::query()->where('user_id', $user->id)->count();
+        $seeder->handle($workspace, $user);
+        $countFirst = Category::query()->inWorkspace($workspace)->count();
 
-        $seeder->handle($user);
-        $countSecond = Category::query()->where('user_id', $user->id)->count();
+        $seeder->handle($workspace, $user);
+        $countSecond = Category::query()->inWorkspace($workspace)->count();
 
         $this->assertGreaterThan(15, $countFirst);
         $this->assertSame($countFirst, $countSecond);
@@ -88,6 +94,58 @@ class CategoryTest extends TestCase
 
         $this->actingAs($owner)
             ->delete(route('categories.destroy', $system))
+            ->assertForbidden();
+    }
+
+    public function test_two_workspaces_can_share_category_names_and_cross_workspace_merge_is_rejected(): void
+    {
+        $userA = User::factory()->create();
+        $userB = User::factory()->create();
+        $wsA = $this->workspaceFor($userA);
+        $wsB = $this->workspaceFor($userB);
+
+        $this->actingAs($userA)
+            ->post(route('categories.store'), [
+                'name' => 'Makan & Minum',
+                'type' => CategoryType::Expense->value,
+            ])
+            ->assertRedirect();
+
+        $this->actingAs($userB)
+            ->post(route('categories.store'), [
+                'name' => 'Makan & Minum',
+                'type' => CategoryType::Expense->value,
+            ])
+            ->assertRedirect();
+
+        $catA = Category::query()->inWorkspace($wsA)->where('name', 'Makan & Minum')->firstOrFail();
+        $catB = Category::query()->inWorkspace($wsB)->where('name', 'Makan & Minum')->firstOrFail();
+
+        $this->actingAs($userA)
+            ->post(route('categories.merge', $catA), ['target_category_id' => $catB->id])
+            ->assertSessionHasErrors('target_category_id');
+
+        $this->expectException(ValidationException::class);
+        app(MergeCategory::class)->handle($catA, $catB);
+    }
+
+    public function test_member_cannot_create_or_modify_categories_in_shared_workspace(): void
+    {
+        $owner = User::factory()->create();
+        $member = User::factory()->create();
+        $shared = Workspace::factory()->family()->for($owner, 'owner')->create();
+        $this->memberOf($shared, $owner, WorkspaceRole::Owner);
+        $category = Category::factory()->for($owner)->forWorkspace($shared)->create(['type' => CategoryType::Expense]);
+
+        $this->actingAsMember($shared, $member, WorkspaceRole::Member)
+            ->post(route('categories.store'), [
+                'name' => 'Baru',
+                'type' => CategoryType::Expense->value,
+            ])
+            ->assertForbidden();
+
+        $this->actingAsMember($shared, $member, WorkspaceRole::Member)
+            ->put(route('categories.update', $category), ['name' => 'Ubah'])
             ->assertForbidden();
     }
 }

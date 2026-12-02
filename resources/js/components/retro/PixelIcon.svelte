@@ -13,7 +13,9 @@
         | 'debt'
         | 'saving'
         | 'chart'
-        | 'repeat';
+        | 'repeat'
+        | 'users'
+        | 'activity';
 
     let {
         name,
@@ -32,10 +34,9 @@
     viewBox="0 0 24 24"
     fill="none"
     stroke="currentColor"
-    stroke-width="2.25"
-    stroke-linecap="square"
     stroke-linejoin="miter"
     aria-hidden="true"
+    style="stroke-linecap: var(--icon-linecap, square); stroke-width: var(--icon-stroke, 2.25);"
     class={className}
 >
     {#if name === 'home'}
@@ -76,5 +77,12 @@
         <path d="M4 19V5M4 19h16M8 15l4-4 3 3 4-6" />
     {:else if name === 'repeat'}
         <path d="M4 9h13l-3-3M20 15H7l3 3" />
+    {:else if name === 'users'}
+        <circle cx="9" cy="8" r="3" />
+        <path d="M3 19c0-3 2.5-5 6-5s6 2 6 5" />
+        <circle cx="17" cy="9" r="2.5" />
+        <path d="M16 14c2.5.4 5 2 5 5" />
+    {:else if name === 'activity'}
+        <path d="M3 12h4l3-7 4 14 3-7h4" />
     {/if}
 </svg>

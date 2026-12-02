@@ -4,15 +4,19 @@ namespace Tests\Feature;
 
 use App\Enums\DebtDirection;
 use App\Enums\DebtStatus;
+use App\Enums\WorkspaceRole;
 use App\Models\Account;
 use App\Models\Debt;
+use App\Models\Transaction;
 use App\Models\User;
+use App\Models\Workspace;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\Concerns\CreatesWorkspaces;
 use Tests\TestCase;
 
 class DebtTest extends TestCase
 {
-    use RefreshDatabase;
+    use CreatesWorkspaces, RefreshDatabase;
 
     public function test_create_payable_with_account_credits_balance_and_paying_reduces_remaining(): void
     {
@@ -69,6 +73,7 @@ class DebtTest extends TestCase
         $owner = User::factory()->create();
         $other = User::factory()->create();
         $debt = Debt::query()->create([
+            'workspace_id' => $owner->current_workspace_id,
             'user_id' => $owner->id,
             'direction' => DebtDirection::Payable,
             'counterparty' => 'Andi',
@@ -80,5 +85,49 @@ class DebtTest extends TestCase
 
         $this->actingAs($other)->get(route('debts.show', $debt))->assertForbidden();
         $this->actingAs($other)->post(route('debts.settle', $debt))->assertForbidden();
+    }
+
+    public function test_workspace_member_can_record_debt_payment_but_cannot_create_or_settle_debt(): void
+    {
+        $owner = User::factory()->create();
+        $member = User::factory()->create();
+        $shared = Workspace::factory()->family()->for($owner, 'owner')->create();
+        $this->memberOf($shared, $owner, WorkspaceRole::Owner);
+
+        $account = Account::factory()->for($owner)->forWorkspace($shared)->create(['initial_balance' => 500_000, 'balance' => 500_000]);
+        $debt = Debt::query()->create([
+            'workspace_id' => $shared->id,
+            'user_id' => $owner->id,
+            'direction' => DebtDirection::Payable,
+            'counterparty' => 'Budi',
+            'principal' => 300_000,
+            'remaining' => 300_000,
+            'started_on' => now()->toDateString(),
+            'status' => DebtStatus::Active,
+        ]);
+
+        $this->actingAsMember($shared, $member, WorkspaceRole::Member)
+            ->post(route('debts.store'), [
+                'direction' => DebtDirection::Payable->value,
+                'counterparty' => 'Cici',
+                'principal' => 100_000,
+                'started_on' => now()->toDateString(),
+            ])
+            ->assertForbidden();
+
+        $this->actingAsMember($shared, $member, WorkspaceRole::Member)
+            ->post(route('debts.settle', $debt))
+            ->assertForbidden();
+
+        $this->actingAsMember($shared, $member, WorkspaceRole::Member)
+            ->post(route('debts.pay', $debt), [
+                'account_id' => $account->id,
+                'amount' => 100_000,
+                'occurred_on' => now()->toDateString(),
+            ])
+            ->assertRedirect();
+
+        $this->assertSame(200_000, $debt->fresh()?->remaining);
+        $this->assertSame($member->id, Transaction::query()->inWorkspace($shared)->where('debt_id', $debt->id)->first()?->user_id);
     }
 }

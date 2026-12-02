@@ -127,7 +127,7 @@
             </p>
         </WindowCard>
     {:else}
-        <div class="flex flex-col gap-2.5">
+        <div class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
             {#each debts as debt (debt.id)}
                 <Link
                     href={showDebt(debt.id)}

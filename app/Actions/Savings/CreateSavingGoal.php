@@ -2,9 +2,11 @@
 
 namespace App\Actions\Savings;
 
+use App\Actions\Activity\LogActivity;
 use App\Enums\SavingGoalStatus;
 use App\Models\SavingGoal;
 use App\Models\User;
+use App\Models\Workspace;
 
 final class CreateSavingGoal
 {
@@ -17,10 +19,11 @@ final class CreateSavingGoal
      *     color?: string,
      * }  $data
      */
-    public function handle(User $user, array $data): SavingGoal
+    public function handle(User $actor, Workspace $workspace, array $data): SavingGoal
     {
-        return SavingGoal::query()->create([
-            'user_id' => $user->id,
+        $goal = SavingGoal::query()->create([
+            'workspace_id' => $workspace->id,
+            'user_id' => $actor->id,
             'name' => $data['name'],
             'target_amount' => $data['target_amount'],
             'current_amount' => 0,
@@ -29,5 +32,11 @@ final class CreateSavingGoal
             'color' => $data['color'] ?? '#5B7F3A',
             'status' => SavingGoalStatus::Active,
         ]);
+
+        app(LogActivity::class)->handle($workspace, $actor, 'saving_goal.created', $goal, [
+            'name' => $goal->name,
+        ]);
+
+        return $goal;
     }
 }

@@ -6,12 +6,18 @@ export type RetroToastItem = {
     onUndo?: () => void;
 };
 
+const MAX_TOASTS = 3;
+
 let nextId = 1;
-let activeToast = $state<RetroToastItem | null>(null);
-let dismissTimer: ReturnType<typeof setTimeout> | null = null;
+let toasts = $state<RetroToastItem[]>([]);
+const dismissTimers = new Map<number, ReturnType<typeof setTimeout>>();
+
+export function getRetroToasts(): RetroToastItem[] {
+    return toasts;
+}
 
 export function getRetroToast(): RetroToastItem | null {
-    return activeToast;
+    return toasts[toasts.length - 1] ?? null;
 }
 
 export function showRetroToast(
@@ -22,35 +28,61 @@ export function showRetroToast(
         undoLabel?: string;
         onUndo?: () => void;
     } = {},
-): void {
-    if (dismissTimer) {
-        clearTimeout(dismissTimer);
-        dismissTimer = null;
-    }
-
+): number {
+    const id = nextId++;
     const item: RetroToastItem = {
-        id: nextId++,
+        id,
         message,
         variant: options.variant ?? 'info',
         undoLabel: options.undoLabel,
         onUndo: options.onUndo,
     };
 
-    activeToast = item;
-
-    const duration = options.durationMs ?? (options.onUndo ? 5000 : 3500);
-    dismissTimer = setTimeout(() => {
-        if (activeToast?.id === item.id) {
-            activeToast = null;
+    if (toasts.length >= MAX_TOASTS) {
+        const oldest = toasts[0];
+        if (oldest) {
+            const oldTimer = dismissTimers.get(oldest.id);
+            if (oldTimer) {
+                clearTimeout(oldTimer);
+                dismissTimers.delete(oldest.id);
+            }
         }
-    }, duration);
-}
-
-export function dismissRetroToast(): void {
-    if (dismissTimer) {
-        clearTimeout(dismissTimer);
-        dismissTimer = null;
+        toasts = [...toasts.slice(toasts.length - (MAX_TOASTS - 1)), item];
+    } else {
+        toasts = [...toasts, item];
     }
 
-    activeToast = null;
+    const duration = options.durationMs ?? (options.onUndo ? 5000 : 3500);
+    const timer = setTimeout(() => {
+        dismissRetroToast(id);
+    }, duration);
+    dismissTimers.set(id, timer);
+
+    return id;
+}
+
+export function dismissRetroToast(id?: number): void {
+    if (id === undefined) {
+        const latest = toasts[toasts.length - 1];
+        if (!latest) {
+            return;
+        }
+        id = latest.id;
+    }
+
+    const timer = dismissTimers.get(id);
+    if (timer) {
+        clearTimeout(timer);
+        dismissTimers.delete(id);
+    }
+
+    toasts = toasts.filter((item) => item.id !== id);
+}
+
+export function clearAllRetroToasts(): void {
+    for (const timer of dismissTimers.values()) {
+        clearTimeout(timer);
+    }
+    dismissTimers.clear();
+    toasts = [];
 }

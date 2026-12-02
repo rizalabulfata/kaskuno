@@ -6,6 +6,7 @@ use App\Actions\Accounts\CreateAccount;
 use App\Actions\Categories\SeedDefaultCategories;
 use App\Enums\AccountType;
 use App\Models\User;
+use App\Models\Workspace;
 use App\Support\Money;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -27,6 +28,8 @@ class OnboardingController extends Controller
     ): RedirectResponse {
         /** @var User $user */
         $user = $request->user();
+        $workspace = Workspace::current() ?? $user->personalWorkspace();
+        abort_unless($workspace !== null, 403);
 
         if (! $request->boolean('skip')) {
             /** @var array{account_name: string, account_type: string, initial_balance: int} $validated */
@@ -36,14 +39,14 @@ class OnboardingController extends Controller
                 'initial_balance' => ['required', 'integer', 'min:0', 'max:'.Money::MAX_AMOUNT],
             ]);
 
-            $createAccount->handle($user, [
+            $createAccount->handle($user, $workspace, [
                 'name' => $validated['account_name'],
                 'type' => $validated['account_type'],
                 'initial_balance' => $validated['initial_balance'],
             ]);
         }
 
-        $seedCategories->handle($user);
+        $seedCategories->handle($workspace, $user);
 
         $user->forceFill(['onboarded_at' => now()])->save();
 

@@ -1,6 +1,14 @@
 @import 'tailwindcss';
 
 @import 'tw-animate-css';
+@import './themes/vintage.css';
+@import './themes/ledger.css';
+@import './themes/phosphor.css';
+@import './themes/desktop95.css';
+@import './themes/graphite.css';
+@import './themes/synthwave.css';
+@import './themes/riso.css';
+@import './themes/midcentury.css';
 
 @source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
 @source '../../storage/framework/views/*.php';
@@ -32,20 +40,19 @@
 }
 
 @theme inline {
-    --font-sans:
-        'IBM Plex Mono', ui-monospace, Menlo, Monaco, Consolas, monospace;
-    --font-mono:
-        'IBM Plex Mono', ui-monospace, Menlo, Monaco, Consolas, monospace;
-    --font-pixel: 'VT323', ui-monospace, monospace;
+    --font-sans: var(--font-body);
+    --font-mono: var(--font-mono);
+    --font-pixel: var(--font-display);
 
     --radius-lg: var(--radius);
     --radius-md: var(--radius);
-    --radius-sm: calc(var(--radius) - 1px);
+    --radius-sm: var(--radius);
 
     --color-paper: var(--paper);
     --color-paper-2: var(--paper-2);
     --color-ink: var(--ink);
     --color-ink-soft: var(--ink-soft);
+    --color-frame: var(--frame);
     --color-teal: var(--teal);
     --color-brick: var(--brick);
     --color-mustard: var(--mustard);
@@ -96,95 +103,36 @@
     --color-sidebar-ring: var(--sidebar-ring);
 }
 
-:root {
-    --paper: #f4e9d0;
-    --paper-2: #fbf4e2;
-    --ink: #2b2118;
-    --ink-soft: #6b5a48;
-    --teal: #2f7f79;
-    --brick: #b8442f;
-    --mustard: #e0a526;
-    --olive: #5b7f3a;
-    --plum: #7a4b7a;
-
-    --background: var(--paper);
-    --foreground: var(--ink);
-    --card: var(--paper-2);
-    --card-foreground: var(--ink);
-    --popover: var(--paper-2);
-    --popover-foreground: var(--ink);
-    --primary: var(--teal);
-    --primary-foreground: #fbf4e2;
-    --secondary: #e8dac0;
-    --secondary-foreground: var(--ink);
-    --muted: #e8dac0;
-    --muted-foreground: var(--ink-soft);
-    --accent: var(--mustard);
-    --accent-foreground: var(--ink);
-    --destructive: var(--brick);
-    --destructive-foreground: #fbf4e2;
-    --border: var(--ink);
-    --input: var(--ink);
-    --ring: var(--mustard);
-    --chart-1: var(--teal);
-    --chart-2: var(--brick);
-    --chart-3: var(--mustard);
-    --chart-4: var(--olive);
-    --chart-5: var(--plum);
-    --radius: 2px;
-    --sidebar: var(--paper-2);
-    --sidebar-foreground: var(--ink);
-    --sidebar-primary: var(--teal);
-    --sidebar-primary-foreground: #fbf4e2;
-    --sidebar-accent: #e8dac0;
-    --sidebar-accent-foreground: var(--ink);
-    --sidebar-border: var(--ink);
-    --sidebar-ring: var(--mustard);
+@utility frame {
+    border: var(--bw) var(--frame-style) var(--frame);
 }
 
-.dark {
-    --paper: #14110d;
-    --paper-2: #1f1a14;
-    --ink: #eadfc8;
-    --ink-soft: #b5a790;
-    --teal: #7bd88f;
-    --brick: #e8705a;
-    --mustard: #f2b544;
-    --olive: #7bd88f;
-    --plum: #c48ac4;
+@utility elevate {
+    box-shadow: var(--shadow);
+}
 
-    --background: var(--paper);
-    --foreground: var(--ink);
-    --card: var(--paper-2);
-    --card-foreground: var(--ink);
-    --popover: var(--paper-2);
-    --popover-foreground: var(--ink);
-    --primary: var(--teal);
-    --primary-foreground: #14110d;
-    --secondary: #2c251c;
-    --secondary-foreground: var(--ink);
-    --muted: #2c251c;
-    --muted-foreground: var(--ink-soft);
-    --accent: var(--mustard);
-    --accent-foreground: #14110d;
-    --destructive: var(--brick);
-    --destructive-foreground: #14110d;
-    --border: var(--ink);
-    --input: var(--ink);
-    --ring: var(--mustard);
-    --chart-1: var(--teal);
-    --chart-2: var(--brick);
-    --chart-3: var(--mustard);
-    --chart-4: var(--olive);
-    --chart-5: var(--plum);
-    --sidebar: var(--paper-2);
-    --sidebar-foreground: var(--ink);
-    --sidebar-primary: var(--teal);
-    --sidebar-primary-foreground: #14110d;
-    --sidebar-accent: #2c251c;
-    --sidebar-accent-foreground: var(--ink);
-    --sidebar-border: var(--ink);
-    --sidebar-ring: var(--mustard);
+@utility elevate-sm {
+    box-shadow: var(--shadow-sm);
+}
+
+@utility bevel {
+    box-shadow: var(--bevel);
+}
+
+@utility radius-theme {
+    border-radius: var(--radius);
+}
+
+@utility font-display {
+    font-family: var(--font-display);
+    text-transform: var(--display-transform);
+    letter-spacing: var(--display-tracking);
+    font-weight: var(--display-weight);
+}
+
+@utility titlebar {
+    background: var(--titlebar-bg);
+    color: var(--titlebar-fg);
 }
 
 @layer base {
@@ -200,28 +148,36 @@
         outline: 3px solid var(--mustard);
         outline-offset: 2px;
     }
+
+    a[href],
+    button:not(:disabled),
+    select:not(:disabled),
+    [role='button']:not([aria-disabled='true']) {
+        cursor: pointer;
+    }
+}
+
+@media (hover: hover) {
+    .retro-bevel:hover:not(:disabled) {
+        filter: brightness(1.03);
+    }
 }
 
 .retro-shadow {
-    box-shadow: 3px 3px 0 var(--ink);
+    box-shadow: var(--shadow);
 }
 
 .retro-shadow-sm {
-    box-shadow: 2px 2px 0 var(--ink);
+    box-shadow: var(--shadow-sm);
 }
 
 .retro-bevel {
-    box-shadow:
-        inset 2px 2px 0 rgb(255 255 255 / 0.45),
-        inset -2px -2px 0 rgb(0 0 0 / 0.25),
-        3px 3px 0 var(--ink);
+    box-shadow: var(--bevel);
 }
 
 .retro-bevel:active:not(:disabled) {
     transform: translate(2px, 2px);
-    box-shadow:
-        inset 2px 2px 0 rgb(0 0 0 / 0.2),
-        1px 1px 0 var(--ink);
+    box-shadow: var(--shadow-sm);
 }
 
 .money-nums {
@@ -238,10 +194,31 @@
     }
 }
 
-[data-retro='off'] *,
-[data-retro='off'] *::before,
-[data-retro='off'] *::after {
+[data-retro='off'] [data-retro-fx],
+[data-retro='off'] * {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+}
+
+@media print {
+    aside,
+    nav,
+    header,
+    .no-print {
+        display: none !important;
+    }
+
+    body,
+    main {
+        background: #ffffff !important;
+        color: #000000 !important;
+        max-width: 100% !important;
+        padding: 0 !important;
+        margin: 0 !important;
+    }
+
+    * {
+        box-shadow: none !important;
+    }
 }

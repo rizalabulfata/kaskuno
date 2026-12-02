@@ -144,6 +144,7 @@
             </BevelButton>
         </WindowCard>
     {:else}
+        <div class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
         {#each budgets as budget (budget.id)}
             <WindowCard
                 title={budget.category_name}
@@ -203,6 +204,7 @@
                 </div>
             </WindowCard>
         {/each}
+        </div>
     {/if}
 </div>
 

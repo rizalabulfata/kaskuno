@@ -12,6 +12,7 @@ use App\Http\Requests\Debts\StoreDebtRequest;
 use App\Models\Account;
 use App\Models\Debt;
 use App\Models\Transaction;
+use App\Models\Workspace;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -26,12 +27,13 @@ class DebtController extends Controller
         Gate::authorize('viewAny', Debt::class);
 
         $user = $request->user();
-        abort_unless($user !== null, 403);
+        $workspace = Workspace::current();
+        abort_unless($user !== null && $workspace !== null, 403);
 
-        $today = CarbonImmutable::now($user->timezone)->startOfDay();
+        $today = CarbonImmutable::now($workspace->timezone ?: 'Asia/Jakarta')->startOfDay();
 
         $debts = Debt::query()
-            ->where('user_id', $user->id)
+            ->inWorkspace($workspace)
             ->orderByRaw("CASE WHEN status = 'active' THEN 0 ELSE 1 END")
             ->orderByRaw('CASE WHEN due_on IS NULL THEN 1 ELSE 0 END')
             ->orderBy('due_on')
@@ -75,7 +77,7 @@ class DebtController extends Controller
                 'receivable' => (int) $totalReceivable,
             ],
             'accounts' => Account::query()
-                ->where('user_id', $user->id)
+                ->inWorkspace($workspace)
                 ->active()
                 ->orderBy('sort_order')
                 ->get(['id', 'name']),
@@ -118,7 +120,7 @@ class DebtController extends Controller
             ],
             'payments' => $payments,
             'accounts' => Account::query()
-                ->where('user_id', $user->id)
+                ->inWorkspace($debt->workspace_id)
                 ->active()
                 ->orderBy('sort_order')
                 ->get(['id', 'name']),
@@ -130,11 +132,12 @@ class DebtController extends Controller
         Gate::authorize('create', Debt::class);
 
         $user = $request->user();
-        abort_unless($user !== null, 403);
+        $workspace = Workspace::current();
+        abort_unless($user !== null && $workspace !== null, 403);
 
         /** @var array{direction: string, counterparty: string, principal: int, started_on: string, due_on?: string|null, installment_count?: int|null, installment_amount?: int|null, note?: string|null, account_id?: int|null} $validated */
         $validated = $request->validated();
-        $action->handle($user, $validated);
+        $action->handle($user, $workspace, $validated);
 
         return back()->with('toast', [
             'type' => 'success',
@@ -144,7 +147,7 @@ class DebtController extends Controller
 
     public function pay(PayDebtRequest $request, Debt $debt, PayDebt $action): RedirectResponse
     {
-        Gate::authorize('update', $debt);
+        Gate::authorize('pay', $debt);
 
         $user = $request->user();
         abort_unless($user !== null, 403);

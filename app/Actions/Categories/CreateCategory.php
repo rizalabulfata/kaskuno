@@ -5,6 +5,7 @@ namespace App\Actions\Categories;
 use App\Enums\CategoryType;
 use App\Models\Category;
 use App\Models\User;
+use App\Models\Workspace;
 
 final class CreateCategory
 {
@@ -17,10 +18,11 @@ final class CreateCategory
      *     sort_order?: int,
      * }  $data
      */
-    public function handle(User $user, array $data): Category
+    public function handle(User $actor, Workspace $workspace, array $data): Category
     {
         return Category::query()->create([
-            'user_id' => $user->id,
+            'workspace_id' => $workspace->id,
+            'user_id' => $actor->id,
             'name' => $data['name'],
             'type' => $data['type'],
             'icon' => $data['icon'] ?? 'tag',

@@ -128,7 +128,7 @@
         </div>
     </WindowCard>
 
-    <div class="flex flex-col gap-2">
+    <div class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
         {#each activeItems as category (category.id)}
             <div
                 class="retro-shadow-sm flex items-center justify-between gap-3 rounded-sm border-2 border-ink bg-paper-2 p-3"
@@ -160,7 +160,7 @@
 
     {#if archivedItems.length > 0}
         <WindowCard title="Diarsipkan" tone="ink">
-            <div class="flex flex-col gap-2">
+            <div class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
                 {#each archivedItems as category (category.id)}
                     <div class="flex items-center justify-between gap-2">
                         <span class="truncate text-sm text-ink-soft">

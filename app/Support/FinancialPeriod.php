@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use App\Models\User;
+use App\Models\Workspace;
 use Carbon\CarbonImmutable;
 use InvalidArgumentException;
 
@@ -15,8 +16,27 @@ final readonly class FinancialPeriod
         public string $timezone,
     ) {}
 
+    public static function forWorkspace(Workspace $workspace, ?CarbonImmutable $referenceDate = null): self
+    {
+        $timezone = $workspace->timezone ?: 'Asia/Jakarta';
+        $startDay = $workspace->period_start_day ?: 1;
+
+        return self::forDate(
+            referenceDate: $referenceDate ?? CarbonImmutable::now($timezone),
+            startDay: $startDay,
+            timezone: $timezone,
+        );
+    }
+
+    /**
+     * @deprecated Use forWorkspace() instead.
+     */
     public static function forUser(?User $user, ?CarbonImmutable $referenceDate = null): self
     {
+        if ($user?->currentWorkspace !== null) {
+            return self::forWorkspace($user->currentWorkspace, $referenceDate);
+        }
+
         $timezone = $user->timezone ?? 'Asia/Jakarta';
         $startDay = $user->period_start_day ?? 1;
 

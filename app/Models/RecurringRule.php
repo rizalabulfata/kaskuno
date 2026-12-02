@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\RecurringFrequency;
 use App\Enums\TransactionType;
+use App\Models\Concerns\BelongsToWorkspace;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -11,7 +12,8 @@ use Illuminate\Support\Carbon;
 
 /**
  * @property int $id
- * @property int $user_id
+ * @property int $workspace_id
+ * @property int|null $user_id
  * @property TransactionType $type
  * @property int $account_id
  * @property int|null $to_account_id
@@ -28,13 +30,17 @@ use Illuminate\Support\Carbon;
  * @property bool $is_active
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
- * @property-read User $user
+ * @property-read Workspace $workspace
+ * @property-read User|null $user
  * @property-read Account $account
  * @property-read Category|null $category
  */
 class RecurringRule extends Model
 {
+    use BelongsToWorkspace;
+
     protected $fillable = [
+        'workspace_id',
         'user_id',
         'type',
         'account_id',

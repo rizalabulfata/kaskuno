@@ -160,7 +160,7 @@
             </BevelButton>
         </WindowCard>
     {:else}
-        <div class="flex flex-col gap-3">
+        <div class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
             {#each activeAccounts as account (account.id)}
                 <div
                     class="retro-shadow flex items-center justify-between gap-3 rounded-sm border-2 border-ink bg-paper-2 p-3"

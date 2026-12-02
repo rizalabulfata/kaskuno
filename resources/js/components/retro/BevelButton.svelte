@@ -21,10 +21,10 @@
     } & HTMLButtonAttributes = $props();
 
     const variantClasses: Record<ButtonVariant, string> = {
-        primary: 'bg-teal text-primary-foreground retro-bevel',
-        danger: 'bg-brick text-primary-foreground retro-bevel',
-        accent: 'bg-mustard text-ink retro-bevel',
-        ghost: 'bg-paper-2 text-ink retro-shadow-sm hover:bg-secondary',
+        primary: 'bg-teal text-primary-foreground bevel',
+        danger: 'bg-brick text-primary-foreground bevel',
+        accent: 'bg-mustard text-accent-foreground bevel',
+        ghost: 'bg-paper-2 text-ink elevate-sm hover:bg-secondary',
     };
 </script>
 
@@ -32,7 +32,7 @@
     {type}
     disabled={disabled || loading}
     aria-busy={loading}
-    class="inline-flex min-h-11 items-center justify-center gap-2 rounded-sm border-2 border-ink px-4 py-2 text-sm font-bold tracking-tight transition-transform duration-75 disabled:cursor-not-allowed disabled:opacity-55 {variantClasses[
+    class="frame radius-theme inline-flex min-h-11 items-center justify-center gap-2 px-4 py-2 text-sm font-bold tracking-tight transition-transform duration-75 active:translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-55 {variantClasses[
         variant
     ]} {className}"
     {...rest}

@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\AccountType;
+use App\Models\Concerns\BelongsToWorkspace;
 use Database\Factories\AccountFactory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -12,7 +13,8 @@ use Illuminate\Support\Carbon;
 
 /**
  * @property int $id
- * @property int $user_id
+ * @property int $workspace_id
+ * @property int|null $user_id
  * @property string $name
  * @property AccountType $type
  * @property string $icon
@@ -24,14 +26,16 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $archived_at
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
- * @property-read User $user
+ * @property-read Workspace $workspace
+ * @property-read User|null $user
  */
 class Account extends Model
 {
     /** @use HasFactory<AccountFactory> */
-    use HasFactory;
+    use BelongsToWorkspace, HasFactory;
 
     protected $fillable = [
+        'workspace_id',
         'user_id',
         'name',
         'type',

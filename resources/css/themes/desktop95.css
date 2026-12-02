@@ -1,0 +1,100 @@
+[data-theme='desktop95'] {
+    --paper: #c0c0c0;
+    --paper-2: #d4d0c8;
+    --ink: #000000;
+    --ink-soft: #333333;
+    --frame: #000000;
+    --teal: #000080;
+    --brick: #a00000;
+    --mustard: #ffd84d;
+    --olive: #006400;
+    --plum: #800080;
+
+    --background: var(--paper);
+    --foreground: var(--ink);
+    --card: var(--paper-2);
+    --card-foreground: var(--ink);
+    --popover: var(--paper-2);
+    --popover-foreground: var(--ink);
+    --primary: var(--teal);
+    --primary-foreground: #ffffff;
+    --secondary: #b5b5b5;
+    --secondary-foreground: var(--ink);
+    --muted: #b5b5b5;
+    --muted-foreground: var(--ink-soft);
+    --accent: var(--mustard);
+    --accent-foreground: #000000;
+    --destructive: var(--brick);
+    --destructive-foreground: #ffffff;
+    --border: var(--frame);
+    --input: var(--frame);
+    --ring: var(--teal);
+    --chart-1: var(--teal);
+    --chart-2: var(--brick);
+    --chart-3: var(--mustard);
+    --chart-4: var(--olive);
+    --chart-5: var(--plum);
+    --sidebar: var(--paper-2);
+    --sidebar-foreground: var(--ink);
+    --sidebar-primary: var(--teal);
+    --sidebar-primary-foreground: #ffffff;
+    --sidebar-accent: #b5b5b5;
+    --sidebar-accent-foreground: var(--ink);
+    --sidebar-border: var(--frame);
+    --sidebar-ring: var(--teal);
+
+    --bw: 2px;
+    --radius: 0px;
+    --shadow: 1px 1px 0 #000000;
+    --shadow-sm: 1px 1px 0 #000000;
+    --bevel: inset 2px 2px 0 #ffffff, inset -2px -2px 0 #808080;
+    --frame-style: solid;
+
+    --font-display: Tahoma, 'Segoe UI', system-ui, sans-serif;
+    --font-body: Tahoma, 'Segoe UI', system-ui, sans-serif;
+    --font-mono: ui-monospace, Consolas, monospace;
+    --display-transform: none;
+    --display-tracking: 0;
+    --display-weight: 700;
+
+    --titlebar-bg: linear-gradient(90deg, #000080, #1084d0);
+    --titlebar-fg: #ffffff;
+    --chrome-dots: none;
+    --marquee: none;
+    --progress-gap: 2px;
+    --progress-radius: 0px;
+    --icon-linecap: square;
+    --icon-stroke: 2;
+
+    --fx-image: none;
+    --fx-opacity-full: 0;
+    --fx-opacity-light: 0;
+    --motion-fast: 80ms;
+    --motion-ease: linear;
+    --meta-theme-color: #c0c0c0;
+}
+
+[data-theme='desktop95'].dark {
+    --paper: #1e1e2a;
+    --paper-2: #2a2a3a;
+    --ink: #e8e8f0;
+    --ink-soft: #a8a8bc;
+    --frame: #8f90a6;
+    --teal: #7fa6ff;
+    --brick: #ff7b7b;
+    --mustard: #ffd84d;
+    --olive: #6fd08c;
+    --plum: #d59ae6;
+
+    --primary-foreground: #10101a;
+    --secondary: #36364a;
+    --muted: #36364a;
+    --accent-foreground: #10101a;
+    --destructive-foreground: #10101a;
+    --sidebar-primary-foreground: #10101a;
+    --sidebar-accent: #36364a;
+    --titlebar-bg: linear-gradient(90deg, #273766, #3d5a99);
+    --titlebar-fg: #ffffff;
+    --bevel: inset 2px 2px 0 rgb(255 255 255 / 0.16), inset -2px -2px 0 rgb(0 0 0 / 0.55);
+    --meta-theme-color: #1e1e2a;
+}

@@ -9,6 +9,7 @@ use App\Actions\Debts\CreateDebt;
 use App\Actions\Savings\CreateSavingGoal;
 use App\Actions\Savings\RecordSavingEntry;
 use App\Actions\Transactions\CreateTransaction;
+use App\Actions\Workspaces\CreatePersonalWorkspace;
 use App\Enums\AccountType;
 use App\Enums\CategoryType;
 use App\Enums\DebtDirection;
@@ -32,21 +33,23 @@ class DemoSeeder extends Seeder
             ],
         );
 
-        app(SeedDefaultCategories::class)->handle($user);
+        $workspace = $user->personalWorkspace() ?? app(CreatePersonalWorkspace::class)->handle($user);
+
+        app(SeedDefaultCategories::class)->handle($workspace, $user);
 
         $createAccount = app(CreateAccount::class);
-        $cash = $createAccount->handle($user, ['name' => 'Dompet Tunai', 'type' => AccountType::Cash, 'initial_balance' => 350_000]);
-        $bank = $createAccount->handle($user, ['name' => 'Bank BCA', 'type' => AccountType::Bank, 'initial_balance' => 4_500_000]);
-        $ewallet = $createAccount->handle($user, ['name' => 'GoPay', 'type' => AccountType::Ewallet, 'initial_balance' => 250_000]);
+        $cash = $createAccount->handle($user, $workspace, ['name' => 'Dompet Tunai', 'type' => AccountType::Cash, 'initial_balance' => 350_000]);
+        $bank = $createAccount->handle($user, $workspace, ['name' => 'Bank BCA', 'type' => AccountType::Bank, 'initial_balance' => 4_500_000]);
+        $ewallet = $createAccount->handle($user, $workspace, ['name' => 'GoPay', 'type' => AccountType::Ewallet, 'initial_balance' => 250_000]);
 
-        $salary = Category::query()->where('user_id', $user->id)->where('type', CategoryType::Income->value)->where('name', 'Gaji')->firstOrFail();
-        $food = Category::query()->where('user_id', $user->id)->where('type', CategoryType::Expense->value)->where('name', 'Makan & Minum')->firstOrFail();
-        $transport = Category::query()->where('user_id', $user->id)->where('type', CategoryType::Expense->value)->where('name', 'Transportasi')->firstOrFail();
+        $salary = Category::query()->inWorkspace($workspace)->where('type', CategoryType::Income->value)->where('name', 'Gaji')->firstOrFail();
+        $food = Category::query()->inWorkspace($workspace)->where('type', CategoryType::Expense->value)->where('name', 'Makan & Minum')->firstOrFail();
+        $transport = Category::query()->inWorkspace($workspace)->where('type', CategoryType::Expense->value)->where('name', 'Transportasi')->firstOrFail();
 
         $createTx = app(CreateTransaction::class);
         $today = now('Asia/Jakarta');
 
-        $createTx->handle($user, [
+        $createTx->handle($user, $workspace, [
             'type' => TransactionType::Income,
             'account_id' => $bank->id,
             'category_id' => $salary->id,
@@ -56,7 +59,7 @@ class DemoSeeder extends Seeder
         ]);
 
         foreach (range(0, 4) as $offset) {
-            $createTx->handle($user, [
+            $createTx->handle($user, $workspace, [
                 'type' => TransactionType::Expense,
                 'account_id' => $offset % 2 === 0 ? $cash->id : $ewallet->id,
                 'category_id' => $offset % 2 === 0 ? $food->id : $transport->id,
@@ -66,10 +69,10 @@ class DemoSeeder extends Seeder
             ]);
         }
 
-        app(UpsertBudget::class)->handle($user, ['category_id' => $food->id, 'amount' => 1_200_000]);
-        app(UpsertBudget::class)->handle($user, ['category_id' => null, 'amount' => 4_000_000]);
+        app(UpsertBudget::class)->handle($user, $workspace, ['category_id' => $food->id, 'amount' => 1_200_000]);
+        app(UpsertBudget::class)->handle($user, $workspace, ['category_id' => null, 'amount' => 4_000_000]);
 
-        app(CreateDebt::class)->handle($user, [
+        app(CreateDebt::class)->handle($user, $workspace, [
             'direction' => DebtDirection::Receivable,
             'counterparty' => 'Raka',
             'principal' => 300_000,
@@ -77,7 +80,7 @@ class DemoSeeder extends Seeder
             'due_on' => $today->addDays(2)->toDateString(),
         ]);
 
-        $goal = app(CreateSavingGoal::class)->handle($user, [
+        $goal = app(CreateSavingGoal::class)->handle($user, $workspace, [
             'name' => 'Dana Darurat',
             'target_amount' => 10_000_000,
             'target_date' => $today->addMonths(6)->toDateString(),

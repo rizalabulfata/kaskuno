@@ -22,7 +22,7 @@ final class MergeCategory
             ]);
         }
 
-        if ($source->type !== $target->type || $source->user_id !== $target->user_id) {
+        if ($source->type !== $target->type || $source->workspace_id !== $target->workspace_id) {
             throw ValidationException::withMessages([
                 'target_category_id' => 'Kategori tujuan harus bertipe sama.',
             ]);
@@ -37,7 +37,7 @@ final class MergeCategory
         DB::transaction(function () use ($source, $target): void {
             if (Schema::hasTable('transactions')) {
                 DB::table('transactions')
-                    ->where('user_id', $source->user_id)
+                    ->where('workspace_id', $source->workspace_id)
                     ->where('category_id', $source->id)
                     ->update(['category_id' => $target->id]);
             }

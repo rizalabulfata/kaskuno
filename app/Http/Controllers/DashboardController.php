@@ -11,7 +11,9 @@ use App\Models\Debt;
 use App\Models\SavingGoal;
 use App\Models\Transaction;
 use App\Models\User;
+use App\Models\Workspace;
 use App\Queries\BudgetProgressQuery;
+use App\Queries\WorkspaceMemberSummaryQuery;
 use App\Support\FinancialPeriod;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
@@ -20,35 +22,41 @@ use Inertia\Response;
 
 class DashboardController extends Controller
 {
-    public function __invoke(Request $request, BudgetProgressQuery $budgetQuery): Response
-    {
+    public function __invoke(
+        Request $request,
+        BudgetProgressQuery $budgetQuery,
+        WorkspaceMemberSummaryQuery $memberSummaryQuery,
+    ): Response {
         /** @var User $user */
         $user = $request->user();
-        $period = FinancialPeriod::forUser($user);
+        $workspace = Workspace::current();
+        abort_unless($workspace !== null, 403);
+
+        $period = FinancialPeriod::forWorkspace($workspace);
 
         $totalBalance = (int) Account::query()
-            ->where('user_id', $user->id)
+            ->inWorkspace($workspace)
             ->active()
             ->where('include_in_total', true)
             ->sum('balance');
 
         $periodIncome = (int) Transaction::query()
-            ->where('user_id', $user->id)
+            ->inWorkspace($workspace)
             ->where('type', TransactionType::Income->value)
             ->where('is_scheduled', false)
             ->whereBetween('occurred_on', [$period->start->toDateString(), $period->end->toDateString()])
             ->sum('amount');
 
         $periodExpense = (int) Transaction::query()
-            ->where('user_id', $user->id)
+            ->inWorkspace($workspace)
             ->where('type', TransactionType::Expense->value)
             ->where('is_scheduled', false)
             ->whereBetween('occurred_on', [$period->start->toDateString(), $period->end->toDateString()])
             ->sum('amount');
 
         $recentTransactions = Transaction::query()
-            ->where('user_id', $user->id)
-            ->with(['account:id,name', 'toAccount:id,name', 'category:id,name'])
+            ->inWorkspace($workspace)
+            ->with(['account:id,name', 'toAccount:id,name', 'category:id,name', 'user:id,name'])
             ->orderByDesc('occurred_on')
             ->orderByDesc('id')
             ->limit(6)
@@ -62,9 +70,11 @@ class DashboardController extends Controller
                 'account_name' => $t->account->name,
                 'to_account_name' => $t->toAccount?->name,
                 'category_name' => $t->category->name ?? $t->type->label(),
+                'created_by_id' => $t->user_id,
+                'created_by_name' => $t->user?->name,
             ]);
 
-        $streakDays = $this->calculateStreak($user);
+        $streakDays = $this->calculateStreak($user, $workspace);
 
         return Inertia::render('Dashboard', [
             'totalBalance' => $totalBalance,
@@ -77,16 +87,16 @@ class DashboardController extends Controller
             ],
             'recentTransactions' => $recentTransactions,
             'streakDays' => $streakDays,
-            'needsOnboarding' => $user->onboarded_at === null && Account::query()->where('user_id', $user->id)->doesntExist(),
+            'needsOnboarding' => $user->onboarded_at === null && Account::query()->inWorkspace($workspace)->doesntExist(),
             'budgets' => Inertia::defer(
-                fn () => $budgetQuery->forUser($user, $period)
+                fn () => $budgetQuery->forWorkspace($workspace, $period)
                     ->sortByDesc('percentage')
                     ->take(3)
                     ->values(),
             ),
-            'debtsSummary' => Inertia::defer(function () use ($user): array {
+            'debtsSummary' => Inertia::defer(function () use ($workspace): array {
                 $active = Debt::query()
-                    ->where('user_id', $user->id)
+                    ->inWorkspace($workspace)
                     ->where('status', DebtStatus::Active->value)
                     ->get(['direction', 'remaining', 'due_on']);
 
@@ -98,7 +108,7 @@ class DashboardController extends Controller
             }),
             'topSavings' => Inertia::defer(
                 fn () => SavingGoal::query()
-                    ->where('user_id', $user->id)
+                    ->inWorkspace($workspace)
                     ->where('status', SavingGoalStatus::Active->value)
                     ->orderBy('id')
                     ->limit(2)
@@ -113,12 +123,18 @@ class DashboardController extends Controller
                             : 100,
                     ]),
             ),
+            'memberSummary' => Inertia::defer(
+                fn (): array => $workspace->members()->count() > 1
+                    ? $memberSummaryQuery->forWorkspace($workspace, $period)
+                    : [],
+            ),
         ]);
     }
 
-    private function calculateStreak(User $user): int
+    private function calculateStreak(User $user, Workspace $workspace): int
     {
         $dates = Transaction::query()
+            ->inWorkspace($workspace)
             ->where('user_id', $user->id)
             ->select('occurred_on')
             ->distinct()
@@ -132,8 +148,9 @@ class DashboardController extends Controller
             return 0;
         }
 
-        $today = CarbonImmutable::now($user->timezone)->startOfDay();
-        $latest = CarbonImmutable::parse($dates[0], $user->timezone)->startOfDay();
+        $timezone = $workspace->timezone ?: 'Asia/Jakarta';
+        $today = CarbonImmutable::now($timezone)->startOfDay();
+        $latest = CarbonImmutable::parse($dates[0], $timezone)->startOfDay();
 
         if ($latest->diffInDays($today) > 1) {
             return 0;

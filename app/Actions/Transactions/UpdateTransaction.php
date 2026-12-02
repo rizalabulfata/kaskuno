@@ -2,9 +2,11 @@
 
 namespace App\Actions\Transactions;
 
+use App\Actions\Activity\LogActivity;
 use App\Enums\TransactionType;
 use App\Models\Account;
 use App\Models\Transaction;
+use App\Support\Money;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -58,7 +60,8 @@ final class UpdateTransaction
 
         $newAmount = $data['amount'] ?? $transaction->amount;
         $newOccurredOn = $data['occurred_on'] ?? $transaction->occurred_on->toDateString();
-        $today = CarbonImmutable::now($transaction->user->timezone)->toDateString();
+        $timezone = $transaction->workspace->timezone ?: 'Asia/Jakarta';
+        $today = CarbonImmutable::now($timezone)->toDateString();
         $newIsScheduled = $newOccurredOn > $today;
 
         return DB::transaction(function () use (
@@ -84,7 +87,7 @@ final class UpdateTransaction
             sort($lockIds);
 
             $accounts = Account::query()
-                ->where('user_id', $locked->user_id)
+                ->inWorkspace($locked->workspace_id)
                 ->whereIn('id', $lockIds)
                 ->orderBy('id')
                 ->lockForUpdate()
@@ -130,6 +133,11 @@ final class UpdateTransaction
             if (! $newIsScheduled) {
                 $this->applyBalance($newType, $newAmount, $newSource, $newTarget);
             }
+
+            app(LogActivity::class)->handle($locked->workspace_id, auth()->user(), 'transaction.updated', $locked, [
+                'type_label' => strtolower($newType->label()),
+                'amount' => Money::format($newAmount),
+            ]);
 
             return $locked;
         });

@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Categories;
 
+use App\Models\Workspace;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -17,13 +18,13 @@ class MergeCategoryRequest extends FormRequest
      */
     public function rules(): array
     {
-        $userId = $this->user()?->id;
+        $workspaceId = Workspace::current()?->id;
 
         return [
             'target_category_id' => [
                 'required',
                 'integer',
-                Rule::exists('categories', 'id')->where('user_id', $userId),
+                Rule::exists('categories', 'id')->where('workspace_id', $workspaceId),
             ],
         ];
     }

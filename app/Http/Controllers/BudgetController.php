@@ -7,6 +7,7 @@ use App\Enums\CategoryType;
 use App\Http\Requests\Budgets\StoreBudgetRequest;
 use App\Models\Budget;
 use App\Models\Category;
+use App\Models\Workspace;
 use App\Queries\BudgetProgressQuery;
 use App\Support\FinancialPeriod;
 use Illuminate\Http\RedirectResponse;
@@ -22,19 +23,20 @@ class BudgetController extends Controller
         Gate::authorize('viewAny', Budget::class);
 
         $user = $request->user();
-        abort_unless($user !== null, 403);
+        $workspace = Workspace::current();
+        abort_unless($user !== null && $workspace !== null, 403);
 
-        $period = FinancialPeriod::forUser($user);
+        $period = FinancialPeriod::forWorkspace($workspace);
 
         return Inertia::render('budgets/Index', [
-            'budgets' => $query->forUser($user, $period)->values(),
+            'budgets' => $query->forWorkspace($workspace, $period)->values(),
             'period' => [
                 'start' => $period->start->toDateString(),
                 'end' => $period->end->toDateString(),
                 'days_remaining' => $period->daysRemaining(),
             ],
             'expenseCategories' => Category::query()
-                ->where('user_id', $user->id)
+                ->inWorkspace($workspace)
                 ->where('type', CategoryType::Expense->value)
                 ->where('is_system', false)
                 ->active()
@@ -48,11 +50,12 @@ class BudgetController extends Controller
         Gate::authorize('create', Budget::class);
 
         $user = $request->user();
-        abort_unless($user !== null, 403);
+        $workspace = Workspace::current();
+        abort_unless($user !== null && $workspace !== null, 403);
 
         /** @var array{category_id?: int|null, amount: int, rollover?: bool} $validated */
         $validated = $request->validated();
-        $action->handle($user, $validated);
+        $action->handle($user, $workspace, $validated);
 
         return back()->with('toast', [
             'type' => 'success',

@@ -35,4 +35,26 @@ return [
         ],
     ],
 
+    'telegram' => [
+        'token' => env('TELEGRAM_BOT_TOKEN'),
+        'username' => env('TELEGRAM_BOT_USERNAME'),
+        'webhook_secret' => env('TELEGRAM_WEBHOOK_SECRET'),
+    ],
+
+    'whatsapp' => [
+        'access_token' => env('WHATSAPP_ACCESS_TOKEN'),
+        'phone_number_id' => env('WHATSAPP_PHONE_NUMBER_ID'),
+        'app_secret' => env('WHATSAPP_APP_SECRET'),
+        'verify_token' => env('WHATSAPP_VERIFY_TOKEN'),
+        'business_number' => env('WHATSAPP_BUSINESS_NUMBER'),
+        'api_version' => env('WHATSAPP_API_VERSION', 'v21.0'),
+    ],
+
+    'llm' => [
+        'driver' => env('LLM_DRIVER', 'openai'),
+        'endpoint' => env('LLM_ENDPOINT'),
+        'api_key' => env('LLM_API_KEY'),
+        'model' => env('LLM_MODEL', 'gpt-4o-mini'),
+    ],
+
 ];

@@ -10,6 +10,7 @@ use App\Enums\AccountType;
 use App\Http\Requests\Accounts\StoreAccountRequest;
 use App\Http\Requests\Accounts\UpdateAccountRequest;
 use App\Models\Account;
+use App\Models\Workspace;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -23,10 +24,11 @@ class AccountController extends Controller
         Gate::authorize('viewAny', Account::class);
 
         $user = $request->user();
-        abort_unless($user !== null, 403);
+        $workspace = Workspace::current();
+        abort_unless($user !== null && $workspace !== null, 403);
 
         $accounts = Account::query()
-            ->where('user_id', $user->id)
+            ->inWorkspace($workspace)
             ->orderByRaw('CASE WHEN archived_at IS NULL THEN 0 ELSE 1 END')
             ->orderBy('sort_order')
             ->orderBy('id')
@@ -62,11 +64,12 @@ class AccountController extends Controller
         Gate::authorize('create', Account::class);
 
         $user = $request->user();
-        abort_unless($user !== null, 403);
+        $workspace = Workspace::current();
+        abort_unless($user !== null && $workspace !== null, 403);
 
         /** @var array{name: string, type: string, icon?: string, color?: string, initial_balance?: int, include_in_total?: bool, sort_order?: int} $validated */
         $validated = $request->validated();
-        $action->handle($user, $validated);
+        $action->handle($user, $workspace, $validated);
 
         return back()->with('toast', [
             'type' => 'success',

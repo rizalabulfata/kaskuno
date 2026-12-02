@@ -3,15 +3,19 @@
 namespace App\Models;
 
 use App\Enums\TransactionType;
+use App\Models\Concerns\BelongsToWorkspace;
 use Database\Factories\TransactionFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Support\Carbon;
 
 /**
  * @property int $id
- * @property int $user_id
+ * @property int $workspace_id
+ * @property int|null $user_id
  * @property int $account_id
  * @property int|null $to_account_id
  * @property int|null $category_id
@@ -25,7 +29,8 @@ use Illuminate\Support\Carbon;
  * @property string|null $idempotency_key
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
- * @property-read User $user
+ * @property-read Workspace $workspace
+ * @property-read User|null $user
  * @property-read Account $account
  * @property-read Account|null $toAccount
  * @property-read Category|null $category
@@ -33,9 +38,10 @@ use Illuminate\Support\Carbon;
 class Transaction extends Model
 {
     /** @use HasFactory<TransactionFactory> */
-    use HasFactory;
+    use BelongsToWorkspace, HasFactory;
 
     protected $fillable = [
+        'workspace_id',
         'user_id',
         'account_id',
         'to_account_id',
@@ -90,5 +96,21 @@ class Transaction extends Model
     public function category(): BelongsTo
     {
         return $this->belongsTo(Category::class);
+    }
+
+    /**
+     * @return MorphMany<Attachment, $this>
+     */
+    public function attachments(): MorphMany
+    {
+        return $this->morphMany(Attachment::class, 'attachable');
+    }
+
+    /**
+     * @return HasOne<CaptureDraft, $this>
+     */
+    public function captureDraft(): HasOne
+    {
+        return $this->hasOne(CaptureDraft::class, 'transaction_id');
     }
 }

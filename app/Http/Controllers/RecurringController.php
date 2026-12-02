@@ -8,6 +8,7 @@ use App\Models\Account;
 use App\Models\Category;
 use App\Models\RecurringRule;
 use App\Models\User;
+use App\Models\Workspace;
 use App\Support\Money;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -24,9 +25,11 @@ class RecurringController extends Controller
 
         /** @var User $user */
         $user = $request->user();
+        $workspace = Workspace::current();
+        abort_unless($workspace !== null, 403);
 
         $rules = RecurringRule::query()
-            ->where('user_id', $user->id)
+            ->inWorkspace($workspace)
             ->with(['account:id,name', 'category:id,name'])
             ->orderByDesc('is_active')
             ->orderBy('next_run_on')
@@ -50,12 +53,12 @@ class RecurringController extends Controller
         return Inertia::render('recurring/Index', [
             'rules' => $rules,
             'accounts' => Account::query()
-                ->where('user_id', $user->id)
+                ->inWorkspace($workspace)
                 ->active()
                 ->orderBy('sort_order')
                 ->get(['id', 'name']),
             'categories' => Category::query()
-                ->where('user_id', $user->id)
+                ->inWorkspace($workspace)
                 ->where('is_system', false)
                 ->active()
                 ->orderBy('sort_order')
@@ -69,12 +72,14 @@ class RecurringController extends Controller
 
         /** @var User $user */
         $user = $request->user();
+        $workspace = Workspace::current();
+        abort_unless($workspace !== null, 403);
 
         /** @var array{type: string, account_id: int, category_id: int, amount: int, frequency: string, interval: int, starts_on: string, note?: string|null, auto_post?: bool} $validated */
         $validated = $request->validate([
             'type' => ['required', Rule::in([TransactionType::Income->value, TransactionType::Expense->value])],
-            'account_id' => ['required', 'integer', Rule::exists('accounts', 'id')->where('user_id', $user->id)],
-            'category_id' => ['required', 'integer', Rule::exists('categories', 'id')->where('user_id', $user->id)],
+            'account_id' => ['required', 'integer', Rule::exists('accounts', 'id')->where('workspace_id', $workspace->id)],
+            'category_id' => ['required', 'integer', Rule::exists('categories', 'id')->where('workspace_id', $workspace->id)],
             'amount' => ['required', 'integer', 'min:1', 'max:'.Money::MAX_AMOUNT],
             'frequency' => ['required', Rule::enum(RecurringFrequency::class)],
             'interval' => ['required', 'integer', 'min:1', 'max:365'],
@@ -84,6 +89,7 @@ class RecurringController extends Controller
         ]);
 
         RecurringRule::query()->create([
+            'workspace_id' => $workspace->id,
             'user_id' => $user->id,
             'type' => $validated['type'],
             'account_id' => $validated['account_id'],

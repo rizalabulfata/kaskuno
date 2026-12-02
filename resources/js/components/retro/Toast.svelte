@@ -1,9 +1,9 @@
 <script lang="ts">
     import { fly } from 'svelte/transition';
-    import { dismissRetroToast, getRetroToast } from '@/lib/toast.svelte';
+    import { dismissRetroToast, getRetroToasts } from '@/lib/toast.svelte';
     import PixelIcon from './PixelIcon.svelte';
 
-    const toast = $derived(getRetroToast());
+    const toasts = $derived(getRetroToasts());
 
     const variantColors = {
         info: 'bg-paper-2 text-ink',
@@ -14,14 +14,14 @@
 </script>
 
 <div
-    class="pointer-events-none fixed inset-x-0 bottom-20 z-50 flex justify-center px-4"
-    aria-live="polite"
+    class="pointer-events-none fixed inset-x-0 bottom-20 z-50 flex flex-col items-center gap-2 px-4 md:inset-x-auto md:right-6 md:bottom-6 md:items-end md:px-0"
 >
-    {#if toast}
+    {#each toasts as toast (toast.id)}
         <div
             transition:fly={{ y: 16, duration: 150 }}
-            role="status"
-            class="retro-shadow pointer-events-auto flex w-full max-w-[480px] items-center justify-between gap-3 rounded-sm border-2 border-ink px-3 py-2.5 text-sm font-bold {variantColors[
+            role={toast.variant === 'danger' ? 'alert' : 'status'}
+            aria-live={toast.variant === 'danger' ? 'assertive' : 'polite'}
+            class="retro-shadow pointer-events-auto flex w-full max-w-[480px] items-center justify-between gap-3 rounded-sm border-2 border-ink px-3 py-2.5 text-sm font-bold md:w-[380px] {variantColors[
                 toast.variant
             ]}"
         >
@@ -33,7 +33,7 @@
                         type="button"
                         onclick={() => {
                             toast.onUndo?.();
-                            dismissRetroToast();
+                            dismissRetroToast(toast.id);
                         }}
                         class="min-h-8 border-2 border-ink bg-paper-2 px-2.5 py-1 text-xs font-bold text-ink uppercase"
                     >
@@ -42,7 +42,7 @@
                 {/if}
                 <button
                     type="button"
-                    onclick={dismissRetroToast}
+                    onclick={() => dismissRetroToast(toast.id)}
                     aria-label="Tutup notifikasi"
                     class="flex h-7 w-7 items-center justify-center border border-ink bg-paper-2 text-ink"
                 >
@@ -50,5 +50,5 @@
                 </button>
             </div>
         </div>
-    {/if}
+    {/each}
 </div>

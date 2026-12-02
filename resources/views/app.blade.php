@@ -1,9 +1,21 @@
 <!DOCTYPE html>
-<html lang="{{ str_replace('_', '-', app()->getLocale()) }}"  @class(['dark' => ($appearance ?? 'system') == 'dark'])>
+<html
+    lang="{{ str_replace('_', '-', app()->getLocale()) }}"
+    data-theme="{{ $theme ?? 'vintage' }}"
+    @class(['dark' => ($appearance ?? 'system') == 'dark'])
+>
     <head>
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-        <meta name="theme-color" content="#F4E9D0">
+        <meta name="theme-color" content="{{ $metaThemeColor ?? '#F4E9D0' }}">
+        <script>
+            (function () {
+                var a = '{{ $appearance ?? 'system' }}';
+                if (a === 'system' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+                    document.documentElement.classList.add('dark');
+                }
+            })();
+        </script>
         <link rel="manifest" href="/manifest.webmanifest">
 
         <link rel="icon" href="/favicon.ico" sizes="any">

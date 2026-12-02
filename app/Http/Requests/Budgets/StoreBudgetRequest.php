@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Budgets;
 
+use App\Models\Workspace;
 use App\Support\Money;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -18,14 +19,14 @@ class StoreBudgetRequest extends FormRequest
      */
     public function rules(): array
     {
-        $userId = $this->user()?->id;
+        $workspaceId = Workspace::current()?->id;
 
         return [
             'category_id' => [
                 'nullable',
                 'integer',
                 Rule::exists('categories', 'id')
-                    ->where('user_id', $userId)
+                    ->where('workspace_id', $workspaceId)
                     ->where('type', 'expense'),
             ],
             'amount' => ['required', 'integer', 'min:1', 'max:'.Money::MAX_AMOUNT],

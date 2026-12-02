@@ -1,6 +1,16 @@
 import { router } from '@inertiajs/svelte';
-import { toast } from 'svelte-sonner';
+import { showRetroToast, type RetroToastItem } from '@/lib/toast.svelte';
 import type { FlashToast } from '@/types/ui';
+
+export function mapFlashToastVariant(
+    type: FlashToast['type'],
+): RetroToastItem['variant'] {
+    if (type === 'error') {
+        return 'danger';
+    }
+
+    return type;
+}
 
 export function initializeFlashToast(): void {
     router.on('flash', (event) => {
@@ -11,6 +21,8 @@ export function initializeFlashToast(): void {
             return;
         }
 
-        toast[data.type](data.message);
+        showRetroToast(data.message, {
+            variant: mapFlashToastVariant(data.type),
+        });
     });
 }

@@ -6,6 +6,7 @@ use App\Enums\TransactionType;
 use App\Models\Budget;
 use App\Models\Transaction;
 use App\Models\User;
+use App\Models\Workspace;
 use App\Support\FinancialPeriod;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -28,13 +29,13 @@ final class BudgetProgressQuery
      *     rollover: bool,
      * }>
      */
-    public function forUser(User $user, ?FinancialPeriod $period = null): Collection
+    public function forWorkspace(Workspace $workspace, ?FinancialPeriod $period = null): Collection
     {
-        $period ??= FinancialPeriod::forUser($user);
+        $period ??= FinancialPeriod::forWorkspace($workspace);
         $daysRemaining = max(1, $period->daysRemaining());
 
         $budgets = Budget::query()
-            ->where('user_id', $user->id)
+            ->inWorkspace($workspace)
             ->with('category:id,name,color')
             ->orderByRaw('CASE WHEN category_id IS NULL THEN 0 ELSE 1 END')
             ->orderBy('id')
@@ -45,7 +46,7 @@ final class BudgetProgressQuery
         }
 
         $spentByCategory = Transaction::query()
-            ->where('user_id', $user->id)
+            ->inWorkspace($workspace)
             ->where('type', TransactionType::Expense->value)
             ->where('is_scheduled', false)
             ->whereBetween('occurred_on', [$period->start->toDateString(), $period->end->toDateString()])
@@ -60,7 +61,7 @@ final class BudgetProgressQuery
         if ($budgets->contains('rollover', true)) {
             $prev = $period->previous();
             $prevSpentByCategory = Transaction::query()
-                ->where('user_id', $user->id)
+                ->inWorkspace($workspace)
                 ->where('type', TransactionType::Expense->value)
                 ->where('is_scheduled', false)
                 ->whereBetween('occurred_on', [$prev->start->toDateString(), $prev->end->toDateString()])
@@ -103,5 +104,33 @@ final class BudgetProgressQuery
                 'rollover' => $budget->rollover,
             ];
         })->values();
+    }
+
+    /**
+     * @deprecated Use forWorkspace() instead.
+     *
+     * @return Collection<int, array{
+     *     id: int,
+     *     category_id: int|null,
+     *     category_name: string,
+     *     category_color: string,
+     *     amount: int,
+     *     effective_limit: int,
+     *     spent: int,
+     *     remaining: int,
+     *     daily_allowance: int,
+     *     percentage: int,
+     *     status: string,
+     *     rollover: bool,
+     * }>
+     */
+    public function forUser(User $user, ?FinancialPeriod $period = null): Collection
+    {
+        $workspace = $user->currentWorkspace ?? $user->personalWorkspace();
+        if ($workspace === null) {
+            return collect();
+        }
+
+        return $this->forWorkspace($workspace, $period);
     }
 }

@@ -8,6 +8,7 @@ use App\Http\Requests\Savings\StoreSavingEntryRequest;
 use App\Http\Requests\Savings\StoreSavingGoalRequest;
 use App\Models\Account;
 use App\Models\SavingGoal;
+use App\Models\Workspace;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -22,12 +23,13 @@ class SavingGoalController extends Controller
         Gate::authorize('viewAny', SavingGoal::class);
 
         $user = $request->user();
-        abort_unless($user !== null, 403);
+        $workspace = Workspace::current();
+        abort_unless($user !== null && $workspace !== null, 403);
 
-        $today = CarbonImmutable::now($user->timezone)->startOfDay();
+        $today = CarbonImmutable::now($workspace->timezone ?: 'Asia/Jakarta')->startOfDay();
 
         $goals = SavingGoal::query()
-            ->where('user_id', $user->id)
+            ->inWorkspace($workspace)
             ->orderByRaw("CASE WHEN status = 'active' THEN 0 WHEN status = 'done' THEN 1 ELSE 2 END")
             ->orderBy('id')
             ->get()
@@ -58,7 +60,7 @@ class SavingGoalController extends Controller
         return Inertia::render('savings/Index', [
             'goals' => $goals,
             'accounts' => Account::query()
-                ->where('user_id', $user->id)
+                ->inWorkspace($workspace)
                 ->active()
                 ->orderBy('sort_order')
                 ->get(['id', 'name', 'balance']),
@@ -70,11 +72,12 @@ class SavingGoalController extends Controller
         Gate::authorize('create', SavingGoal::class);
 
         $user = $request->user();
-        abort_unless($user !== null, 403);
+        $workspace = Workspace::current();
+        abort_unless($user !== null && $workspace !== null, 403);
 
         /** @var array{name: string, target_amount: int, target_date?: string|null, icon?: string, color?: string} $validated */
         $validated = $request->validated();
-        $action->handle($user, $validated);
+        $action->handle($user, $workspace, $validated);
 
         return back()->with('toast', [
             'type' => 'success',
@@ -84,7 +87,7 @@ class SavingGoalController extends Controller
 
     public function storeEntry(StoreSavingEntryRequest $request, SavingGoal $saving, RecordSavingEntry $action): RedirectResponse
     {
-        Gate::authorize('update', $saving);
+        Gate::authorize('recordEntry', $saving);
 
         /** @var array{type: string, amount: int, occurred_on: string, account_id?: int|null, note?: string|null} $validated */
         $validated = $request->validated();

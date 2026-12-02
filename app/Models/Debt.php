@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\DebtDirection;
 use App\Enums\DebtStatus;
+use App\Models\Concerns\BelongsToWorkspace;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -11,7 +12,8 @@ use Illuminate\Support\Carbon;
 
 /**
  * @property int $id
- * @property int $user_id
+ * @property int $workspace_id
+ * @property int|null $user_id
  * @property DebtDirection $direction
  * @property string $counterparty
  * @property int $principal
@@ -25,11 +27,15 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $paid_at
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
- * @property-read User $user
+ * @property-read Workspace $workspace
+ * @property-read User|null $user
  */
 class Debt extends Model
 {
+    use BelongsToWorkspace;
+
     protected $fillable = [
+        'workspace_id',
         'user_id',
         'direction',
         'counterparty',

@@ -3,11 +3,20 @@
 namespace App\Models;
 
 use App\Enums\RetroEffects;
+use App\Enums\ThemeId;
+use App\Enums\WorkspacePermission;
+use App\Enums\WorkspaceRole;
+use App\Enums\WorkspaceType;
+use App\Policies\WorkspacePolicy;
 use Database\Factories\UserFactory;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Carbon;
@@ -28,12 +37,17 @@ use Laravel\Fortify\TwoFactorAuthenticatable;
  * @property string $timezone
  * @property int $period_start_day
  * @property RetroEffects $retro_effects
+ * @property ThemeId $theme
  * @property bool $hide_balance
  * @property Carbon|null $onboarded_at
+ * @property int|null $current_workspace_id
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
+ * @property-read Workspace|null $currentWorkspace
+ * @property-read Collection<int, Workspace> $workspaces
+ * @property-read Collection<int, WorkspaceMember> $workspaceMemberships
  */
-#[Fillable(['name', 'email', 'password', 'timezone', 'period_start_day', 'retro_effects', 'hide_balance'])]
+#[Fillable(['name', 'email', 'password', 'timezone', 'period_start_day', 'retro_effects', 'theme', 'hide_balance', 'current_workspace_id'])]
 #[Hidden(['password', 'two_factor_secret', 'two_factor_recovery_codes', 'remember_token'])]
 class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
 {
@@ -53,8 +67,61 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
             'two_factor_confirmed_at' => 'datetime',
             'period_start_day' => 'integer',
             'retro_effects' => RetroEffects::class,
+            'theme' => ThemeId::class,
             'hide_balance' => 'boolean',
             'onboarded_at' => 'datetime',
         ];
+    }
+
+    /**
+     * @return BelongsTo<Workspace, $this>
+     */
+    public function currentWorkspace(): BelongsTo
+    {
+        return $this->belongsTo(Workspace::class, 'current_workspace_id');
+    }
+
+    /**
+     * @return BelongsToMany<Workspace, $this>
+     */
+    public function workspaces(): BelongsToMany
+    {
+        return $this->belongsToMany(Workspace::class, 'workspace_members')
+            ->withPivot(['role', 'invited_by', 'joined_at'])
+            ->withTimestamps();
+    }
+
+    /**
+     * @return HasMany<WorkspaceMember, $this>
+     */
+    public function workspaceMemberships(): HasMany
+    {
+        return $this->hasMany(WorkspaceMember::class);
+    }
+
+    public function personalWorkspace(): ?Workspace
+    {
+        return Workspace::query()
+            ->where('owner_id', $this->id)
+            ->where('type', WorkspaceType::Personal->value)
+            ->first();
+    }
+
+    public function roleIn(Workspace $workspace): ?WorkspaceRole
+    {
+        /** @var WorkspaceMember|null $membership */
+        $membership = WorkspaceMember::query()
+            ->where('workspace_id', $workspace->id)
+            ->where('user_id', $this->id)
+            ->first(['id', 'role']);
+
+        return $membership?->role;
+    }
+
+    public function hasWorkspacePermission(Workspace $workspace, WorkspacePermission $permission): bool
+    {
+        $role = $this->roleIn($workspace);
+
+        return $role !== null && WorkspacePolicy::roleAllows($role, $permission);
     }
 }

@@ -1,22 +1,13 @@
 <script lang="ts">
-    import { page, router } from '@inertiajs/svelte';
+    import TransactionForm, {
+        type TransactionFormValues,
+    } from '@/components/domain/TransactionForm.svelte';
     import BevelButton from '@/components/retro/BevelButton.svelte';
     import BottomSheet from '@/components/retro/BottomSheet.svelte';
-    import Keypad from '@/components/retro/Keypad.svelte';
-    import { store as storeTransaction } from '@/routes/transactions';
-
-    type QuickAccount = {
-        id: number;
-        name: string;
-        balance: number;
-    };
-
-    type QuickCategory = {
-        id: number;
-        name: string;
-        type: 'income' | 'expense';
-        color: string;
-    };
+    import ChunkyProgress from '@/components/retro/ChunkyProgress.svelte';
+    import { parse as parseTextRoute } from '@/routes/capture';
+    import { show as showDraftRoute } from '@/routes/capture/drafts';
+    import { store as storeReceiptRoute } from '@/routes/capture/receipts';
 
     let {
         open = $bindable(false),
@@ -26,232 +17,301 @@
         initialType?: 'income' | 'expense' | 'transfer';
     } = $props();
 
-    const quickAdd = $derived(
-        (
-            page.props as {
-                quickAdd?: {
-                    accounts: QuickAccount[];
-                    categories: QuickCategory[];
-                };
-            }
-        )?.quickAdd ?? { accounts: [], categories: [] },
-    );
+    type TabMode = 'manual' | 'paste' | 'scan';
 
-    const todayIso = new Date().toISOString().slice(0, 10);
-    const yesterdayIso = new Date(Date.now() - 86_400_000)
-        .toISOString()
-        .slice(0, 10);
+    let activeTab = $state<TabMode>('manual');
+    let prefill = $state<TransactionFormValues | null>(null);
+    let formKey = $state(0);
 
-    let type = $state<'income' | 'expense' | 'transfer'>('expense');
-    let amount = $state(0);
-    let accountId = $state<number>(0);
-    let toAccountId = $state<number>(0);
-    let categoryId = $state<number>(0);
-    let occurredOn = $state(todayIso);
-    let note = $state('');
-    let submitting = $state(false);
-    let idempotencyKey = $state('');
+    let pasteText = $state('');
+    let pasteLoading = $state(false);
+    let pasteError = $state<string | null>(null);
 
-    $effect(() => {
-        if (open) {
-            type = initialType;
-            amount = 0;
-            occurredOn = todayIso;
-            note = '';
-            idempotencyKey =
-                typeof crypto !== 'undefined' && 'randomUUID' in crypto
-                    ? crypto.randomUUID()
-                    : `${Date.now()}-${Math.random()}`;
+    let scanLoading = $state(false);
+    let scanProgress = $state(0);
+    let scanError = $state<string | null>(null);
 
-            if (quickAdd.accounts.length > 0 && accountId === 0) {
-                accountId = quickAdd.accounts[0].id;
-            }
-            if (quickAdd.accounts.length > 1 && toAccountId === 0) {
-                toAccountId = quickAdd.accounts[1].id;
-            }
+    function xsrfToken(): string {
+        if (typeof document === 'undefined') {
+            return '';
         }
-    });
+        const match = document.cookie.match(/XSRF-TOKEN=([^;]+)/);
+        return match ? decodeURIComponent(match[1]) : '';
+    }
 
-    const filteredCategories = $derived(
-        quickAdd.categories.filter((c) => c.type === type),
-    );
+    function resetState(): void {
+        activeTab = 'manual';
+        prefill = null;
+        pasteText = '';
+        pasteError = null;
+        scanError = null;
+        scanLoading = false;
+        scanProgress = 0;
+    }
 
-    $effect(() => {
-        if (
-            type !== 'transfer' &&
-            filteredCategories.length > 0 &&
-            !filteredCategories.some((c) => c.id === categoryId)
-        ) {
-            categoryId = filteredCategories[0].id;
-        }
-    });
-
-    function submit(event: SubmitEvent): void {
+    async function handleParseText(event: SubmitEvent): Promise<void> {
         event.preventDefault();
-        if (amount <= 0 || accountId === 0) {
+        if (!pasteText.trim()) {
+            return;
+        }
+        pasteLoading = true;
+        pasteError = null;
+
+        try {
+            const response = await fetch(parseTextRoute().url, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    Accept: 'application/json',
+                    'X-XSRF-TOKEN': xsrfToken(),
+                },
+                body: JSON.stringify({ text: pasteText }),
+            });
+
+            if (!response.ok) {
+                pasteError = 'Gagal menganalisis teks.';
+                return;
+            }
+
+            const data = (await response.json()) as {
+                transactions?: Array<{
+                    type?: 'income' | 'expense' | 'transfer';
+                    amount?: number | null;
+                    occurred_on?: string;
+                    account_id?: number | null;
+                    to_account_id?: number | null;
+                    category_id?: number | null;
+                    note?: string | null;
+                }>;
+            };
+
+            const first = data.transactions?.[0];
+            if (!first || !first.amount) {
+                pasteError =
+                    'Nominal belum terbaca. Contoh: "kopi 20rb" atau "gaji 7jt".';
+                return;
+            }
+
+            prefill = {
+                type: first.type ?? 'expense',
+                amount: first.amount ?? 0,
+                occurred_on: first.occurred_on ?? undefined,
+                account_id: first.account_id ?? undefined,
+                to_account_id: first.to_account_id ?? undefined,
+                category_id: first.category_id ?? undefined,
+                note: first.note ?? undefined,
+            };
+            formKey += 1;
+            activeTab = 'manual';
+        } catch {
+            pasteError = 'Koneksi terganggu. Coba lagi.';
+        } finally {
+            pasteLoading = false;
+        }
+    }
+
+    async function handleFileSelect(event: Event): Promise<void> {
+        const input = event.currentTarget as HTMLInputElement;
+        const file = input.files?.[0];
+        if (!file) {
             return;
         }
 
-        submitting = true;
-        router.post(
-            storeTransaction().url,
-            {
-                type,
-                amount,
-                account_id: accountId,
-                to_account_id: type === 'transfer' ? toAccountId : null,
-                category_id: type === 'transfer' ? null : categoryId,
-                occurred_on: occurredOn,
-                note: note.trim() || null,
-                idempotency_key: idempotencyKey,
-            },
-            {
-                preserveScroll: true,
-                onFinish: () => (submitting = false),
-                onSuccess: () => {
-                    open = false;
+        if (file.size > 10 * 1024 * 1024) {
+            scanError = 'Ukuran gambar terlalu besar (maksimal 10 MB).';
+            return;
+        }
+
+        scanLoading = true;
+        scanProgress = 25;
+        scanError = null;
+
+        try {
+            const formData = new FormData();
+            formData.append('image', file);
+
+            const response = await fetch(storeReceiptRoute().url, {
+                method: 'POST',
+                headers: {
+                    Accept: 'application/json',
+                    'X-XSRF-TOKEN': xsrfToken(),
                 },
-            },
-        );
+                body: formData,
+            });
+
+            if (!response.ok) {
+                scanError = 'Gagal mengunggah struk. Pastikan format JPG/PNG/WebP.';
+                scanLoading = false;
+                return;
+            }
+
+            const { draft_id: draftId } = (await response.json()) as {
+                draft_id: number;
+            };
+            scanProgress = 55;
+
+            for (let attempt = 0; attempt < 30; attempt++) {
+                await new Promise((r) => setTimeout(r, 1000));
+                scanProgress = Math.min(95, 55 + attempt * 3);
+
+                const poll = await fetch(showDraftRoute(draftId).url, {
+                    headers: { Accept: 'application/json' },
+                });
+                if (!poll.ok) {
+                    continue;
+                }
+                const draft = (await poll.json()) as {
+                    status: string;
+                    parsed: {
+                        type?: 'income' | 'expense' | 'transfer';
+                        amount?: number | null;
+                        occurred_on?: string;
+                        account_id?: number | null;
+                        category_id?: number | null;
+                        note?: string | null;
+                    };
+                };
+
+                if (draft.status === 'failed') {
+                    scanError = 'Struk tidak terbaca. Silakan isi manual.';
+                    scanLoading = false;
+                    return;
+                }
+
+                if (draft.parsed?.amount || attempt >= 2) {
+                    prefill = {
+                        type: draft.parsed.type ?? 'expense',
+                        amount: draft.parsed.amount ?? 0,
+                        occurred_on: draft.parsed.occurred_on ?? undefined,
+                        account_id: draft.parsed.account_id ?? undefined,
+                        category_id: draft.parsed.category_id ?? undefined,
+                        note: draft.parsed.note ?? undefined,
+                    };
+                    formKey += 1;
+                    scanProgress = 100;
+                    scanLoading = false;
+                    activeTab = 'manual';
+                    return;
+                }
+            }
+
+            scanError = 'Waktu proses habis. Cek Kotak Masuk sebentar lagi.';
+        } catch {
+            scanError = 'Gagal memproses gambar.';
+        } finally {
+            scanLoading = false;
+        }
     }
 </script>
 
-<BottomSheet bind:open title="Catat Cepat">
-    {#if quickAdd.accounts.length === 0}
-        <p class="text-sm text-ink-soft">
-            Buat minimal satu akun terlebih dahulu sebelum mencatat transaksi.
-        </p>
-    {:else}
-        <form onsubmit={submit} class="flex flex-col gap-3">
-            <div class="grid grid-cols-3 gap-1.5">
-                <BevelButton
-                    variant={type === 'expense' ? 'danger' : 'ghost'}
-                    class="min-h-10 px-2 text-xs"
-                    onclick={() => (type = 'expense')}
-                >
-                    Keluar
-                </BevelButton>
-                <BevelButton
-                    variant={type === 'income' ? 'primary' : 'ghost'}
-                    class="min-h-10 px-2 text-xs"
-                    onclick={() => (type = 'income')}
-                >
-                    Masuk
-                </BevelButton>
-                <BevelButton
-                    variant={type === 'transfer' ? 'accent' : 'ghost'}
-                    class="min-h-10 px-2 text-xs"
-                    onclick={() => (type = 'transfer')}
-                >
-                    Transfer
-                </BevelButton>
-            </div>
+<BottomSheet bind:open title="Catat Cepat" onclose={resetState}>
+    {#if open}
+        <div class="mb-3 grid grid-cols-3 gap-1.5">
+            <button
+                type="button"
+                onclick={() => (activeTab = 'manual')}
+                class="min-h-9 cursor-pointer border-2 border-frame px-2 text-xs font-bold radius-theme {activeTab ===
+                'manual'
+                    ? 'bg-mustard text-ink'
+                    : 'bg-paper text-ink-soft'}"
+            >
+                Manual
+            </button>
+            <button
+                type="button"
+                onclick={() => (activeTab = 'paste')}
+                class="min-h-9 cursor-pointer border-2 border-frame px-2 text-xs font-bold radius-theme {activeTab ===
+                'paste'
+                    ? 'bg-mustard text-ink'
+                    : 'bg-paper text-ink-soft'}"
+            >
+                Tempel Teks
+            </button>
+            <button
+                type="button"
+                onclick={() => (activeTab = 'scan')}
+                class="min-h-9 cursor-pointer border-2 border-frame px-2 text-xs font-bold radius-theme {activeTab ===
+                'scan'
+                    ? 'bg-mustard text-ink'
+                    : 'bg-paper text-ink-soft'}"
+            >
+                Scan Struk
+            </button>
+        </div>
 
-            <Keypad bind:value={amount} />
-
-            {#if type !== 'transfer'}
-                <div>
-                    <p class="mb-1 text-xs font-bold uppercase">Kategori</p>
-                    <div class="grid grid-cols-3 gap-1.5">
-                        {#each filteredCategories as cat (cat.id)}
-                            <button
-                                type="button"
-                                onclick={() => (categoryId = cat.id)}
-                                class="min-h-10 truncate rounded-sm border-2 border-ink px-2 py-1 text-xs font-bold {categoryId ===
-                                cat.id
-                                    ? 'bg-mustard text-ink'
-                                    : 'bg-paper text-ink'}"
-                            >
-                                {cat.name}
-                            </button>
-                        {/each}
-                    </div>
-                </div>
-            {/if}
-
-            <div class="grid grid-cols-2 gap-2">
+        {#if activeTab === 'paste'}
+            <form onsubmit={handleParseText} class="flex flex-col gap-3">
                 <label class="flex flex-col gap-1 text-xs font-bold uppercase">
-                    {type === 'transfer' ? 'Dari Akun' : 'Akun'}
-                    <select
-                        bind:value={accountId}
-                        class="min-h-10 rounded-sm border-2 border-ink bg-paper px-2 text-xs font-normal"
-                    >
-                        {#each quickAdd.accounts as acc (acc.id)}
-                            <option value={acc.id}>{acc.name}</option>
-                        {/each}
-                    </select>
+                    Tempel catatan transaksi
+                    <textarea
+                        bind:value={pasteText}
+                        rows={3}
+                        placeholder="Contoh: kopi kenangan 25rb pakai gopay"
+                        class="rounded-sm border-2 border-frame bg-paper p-2.5 text-sm font-normal"
+                    ></textarea>
+                </label>
+                {#if pasteError}
+                    <p class="text-xs font-bold text-brick">{pasteError}</p>
+                {/if}
+                <BevelButton
+                    type="submit"
+                    variant="primary"
+                    loading={pasteLoading}
+                    disabled={!pasteText.trim()}
+                    class="w-full"
+                >
+                    Analisis Teks
+                </BevelButton>
+            </form>
+        {:else if activeTab === 'scan'}
+            <div class="flex flex-col gap-3">
+                <label
+                    class="flex min-h-32 cursor-pointer flex-col items-center justify-center gap-2 rounded-sm border-2 border-dashed border-frame bg-paper p-4 text-center"
+                >
+                    <span class="text-xs font-bold uppercase">
+                        Pilih atau Ambil Foto Struk
+                    </span>
+                    <span class="text-[11px] text-ink-soft">
+                        JPG, PNG, WebP (maks. 10 MB)
+                    </span>
+                    <input
+                        type="file"
+                        accept="image/*"
+                        capture="environment"
+                        onchange={handleFileSelect}
+                        disabled={scanLoading}
+                        class="sr-only"
+                    />
                 </label>
 
-                {#if type === 'transfer'}
-                    <label
-                        class="flex flex-col gap-1 text-xs font-bold uppercase"
-                    >
-                        Ke Akun
-                        <select
-                            bind:value={toAccountId}
-                            class="min-h-10 rounded-sm border-2 border-ink bg-paper px-2 text-xs font-normal"
-                        >
-                            {#each quickAdd.accounts as acc (acc.id)}
-                                <option value={acc.id}>{acc.name}</option>
-                            {/each}
-                        </select>
-                    </label>
-                {:else}
-                    <label
-                        class="flex flex-col gap-1 text-xs font-bold uppercase"
-                    >
-                        Tanggal
-                        <input
-                            type="date"
-                            bind:value={occurredOn}
-                            class="min-h-10 rounded-sm border-2 border-ink bg-paper px-2 text-xs font-normal"
+                {#if scanLoading}
+                    <div class="flex flex-col gap-1.5">
+                        <p class="text-xs font-bold text-ink-soft">
+                            Membaca struk...
+                        </p>
+                        <ChunkyProgress
+                            percentage={scanProgress}
+                            status="safe"
+                            segments={10}
                         />
-                    </label>
+                    </div>
+                {/if}
+
+                {#if scanError}
+                    <p class="text-xs font-bold text-brick">{scanError}</p>
                 {/if}
             </div>
-
-            {#if type !== 'transfer'}
-                <div class="flex gap-2">
-                    <button
-                        type="button"
-                        onclick={() => (occurredOn = todayIso)}
-                        class="border border-ink px-2 py-1 text-xs font-bold {occurredOn ===
-                        todayIso
-                            ? 'bg-mustard'
-                            : 'bg-paper'}"
-                    >
-                        Hari ini
-                    </button>
-                    <button
-                        type="button"
-                        onclick={() => (occurredOn = yesterdayIso)}
-                        class="border border-ink px-2 py-1 text-xs font-bold {occurredOn ===
-                        yesterdayIso
-                            ? 'bg-mustard'
-                            : 'bg-paper'}"
-                    >
-                        Kemarin
-                    </button>
-                </div>
-            {/if}
-
-            <input
-                type="text"
-                bind:value={note}
-                maxlength={255}
-                placeholder="Catatan (opsional)"
-                class="min-h-10 rounded-sm border-2 border-ink bg-paper px-3 text-sm"
-            />
-
-            <BevelButton
-                type="submit"
-                variant="primary"
-                loading={submitting}
-                disabled={amount <= 0}
-                class="w-full"
-            >
-                Simpan Transaksi
-            </BevelButton>
-        </form>
+        {:else}
+            {#key formKey}
+                <TransactionForm
+                    mode="create"
+                    initialValues={prefill ?? { type: initialType }}
+                    onsuccess={() => {
+                        resetState();
+                        open = false;
+                    }}
+                />
+            {/key}
+        {/if}
     {/if}
 </BottomSheet>

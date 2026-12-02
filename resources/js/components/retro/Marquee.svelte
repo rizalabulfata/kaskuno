@@ -3,7 +3,8 @@
 </script>
 
 <div
-    class="overflow-hidden border-2 border-ink bg-ink py-1 text-xs font-bold text-paper-2"
+    class="frame radius-theme overflow-hidden bg-ink py-1 text-xs font-bold text-paper-2"
+    style="display: var(--marquee);"
 >
     <div class="marquee-track flex w-max gap-8 whitespace-nowrap">
         <span>{text}</span>

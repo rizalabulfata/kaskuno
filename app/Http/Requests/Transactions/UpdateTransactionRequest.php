@@ -3,6 +3,8 @@
 namespace App\Http\Requests\Transactions;
 
 use App\Enums\TransactionType;
+use App\Models\Transaction;
+use App\Models\Workspace;
 use App\Support\Money;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -19,7 +21,9 @@ class UpdateTransactionRequest extends FormRequest
      */
     public function rules(): array
     {
-        $userId = $this->user()?->id;
+        /** @var Transaction|null $transaction */
+        $transaction = $this->route('transaction');
+        $workspaceId = $transaction->workspace_id ?? Workspace::current()?->id;
 
         return [
             'type' => ['sometimes', 'required', Rule::enum(TransactionType::class)],
@@ -27,17 +31,17 @@ class UpdateTransactionRequest extends FormRequest
                 'sometimes',
                 'required',
                 'integer',
-                Rule::exists('accounts', 'id')->where('user_id', $userId),
+                Rule::exists('accounts', 'id')->where('workspace_id', $workspaceId),
             ],
             'to_account_id' => [
                 'nullable',
                 'integer',
-                Rule::exists('accounts', 'id')->where('user_id', $userId),
+                Rule::exists('accounts', 'id')->where('workspace_id', $workspaceId),
             ],
             'category_id' => [
                 'nullable',
                 'integer',
-                Rule::exists('categories', 'id')->where('user_id', $userId),
+                Rule::exists('categories', 'id')->where('workspace_id', $workspaceId),
             ],
             'amount' => ['sometimes', 'required', 'integer', 'min:1', 'max:'.Money::MAX_AMOUNT],
             'occurred_on' => ['sometimes', 'required', 'date_format:Y-m-d'],

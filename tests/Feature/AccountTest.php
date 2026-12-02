@@ -3,14 +3,17 @@
 namespace Tests\Feature;
 
 use App\Enums\AccountType;
+use App\Enums\WorkspaceRole;
 use App\Models\Account;
 use App\Models\User;
+use App\Models\Workspace;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\Concerns\CreatesWorkspaces;
 use Tests\TestCase;
 
 class AccountTest extends TestCase
 {
-    use RefreshDatabase;
+    use CreatesWorkspaces, RefreshDatabase;
 
     public function test_user_can_create_and_list_accounts(): void
     {
@@ -106,6 +109,49 @@ class AccountTest extends TestCase
         ]);
 
         $this->artisan('accounts:reconcile', ['--user' => $user->id])
+            ->assertSuccessful();
+
+        $this->assertSame(100_000, $account->fresh()?->balance);
+    }
+
+    public function test_workspace_roles_and_reconcile_by_workspace_option(): void
+    {
+        $owner = User::factory()->create();
+        $admin = User::factory()->create();
+        $member = User::factory()->create();
+        $workspace = Workspace::factory()->family()->for($owner, 'owner')->create();
+        $this->memberOf($workspace, $owner, WorkspaceRole::Owner);
+
+        $account = Account::factory()->for($owner)->forWorkspace($workspace)->create([
+            'initial_balance' => 100_000,
+            'balance' => 50_000,
+        ]);
+
+        $this->actingAsMember($workspace, $member, WorkspaceRole::Member)
+            ->post(route('accounts.store'), [
+                'name' => 'Kas Anggota',
+                'type' => AccountType::Cash->value,
+            ])
+            ->assertForbidden();
+
+        $this->actingAsMember($workspace, $member, WorkspaceRole::Member)
+            ->put(route('accounts.update', $account), ['name' => 'Nope'])
+            ->assertForbidden();
+
+        $this->actingAsMember($workspace, $admin, WorkspaceRole::Admin)
+            ->post(route('accounts.store'), [
+                'name' => 'Kas Admin',
+                'type' => AccountType::Cash->value,
+                'initial_balance' => 10_000,
+            ])
+            ->assertRedirect();
+
+        $this->assertDatabaseHas('accounts', [
+            'workspace_id' => $workspace->id,
+            'name' => 'Kas Admin',
+        ]);
+
+        $this->artisan('accounts:reconcile', ['--workspace' => $workspace->id])
             ->assertSuccessful();
 
         $this->assertSame(100_000, $account->fresh()?->balance);

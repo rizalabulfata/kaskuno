@@ -5,6 +5,7 @@ namespace App\Actions\Accounts;
 use App\Enums\AccountType;
 use App\Models\Account;
 use App\Models\User;
+use App\Models\Workspace;
 use Illuminate\Support\Facades\DB;
 
 final class CreateAccount
@@ -20,13 +21,14 @@ final class CreateAccount
      *     sort_order?: int,
      * }  $data
      */
-    public function handle(User $user, array $data): Account
+    public function handle(User $actor, Workspace $workspace, array $data): Account
     {
-        return DB::transaction(function () use ($user, $data): Account {
+        return DB::transaction(function () use ($actor, $workspace, $data): Account {
             $initialBalance = $data['initial_balance'] ?? 0;
 
             return Account::query()->create([
-                'user_id' => $user->id,
+                'workspace_id' => $workspace->id,
+                'user_id' => $actor->id,
                 'name' => $data['name'],
                 'type' => $data['type'],
                 'icon' => $data['icon'] ?? 'wallet',

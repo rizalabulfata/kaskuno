@@ -128,6 +128,7 @@
             </p>
         </WindowCard>
     {:else}
+        <div class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
         {#each rules as rule (rule.id)}
             <div
                 class="retro-shadow-sm flex items-center justify-between gap-3 rounded-sm border-2 border-ink bg-paper-2 p-3"
@@ -157,6 +158,7 @@
                 </div>
             </div>
         {/each}
+        </div>
     {/if}
 </div>
 

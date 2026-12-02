@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Debts;
 
 use App\Enums\DebtDirection;
+use App\Models\Workspace;
 use App\Support\Money;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -19,7 +20,7 @@ class StoreDebtRequest extends FormRequest
      */
     public function rules(): array
     {
-        $userId = $this->user()?->id;
+        $workspaceId = Workspace::current()?->id;
 
         return [
             'direction' => ['required', Rule::enum(DebtDirection::class)],
@@ -33,7 +34,7 @@ class StoreDebtRequest extends FormRequest
             'account_id' => [
                 'nullable',
                 'integer',
-                Rule::exists('accounts', 'id')->where('user_id', $userId),
+                Rule::exists('accounts', 'id')->where('workspace_id', $workspaceId),
             ],
         ];
     }

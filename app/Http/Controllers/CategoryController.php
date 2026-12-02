@@ -11,6 +11,7 @@ use App\Http\Requests\Categories\MergeCategoryRequest;
 use App\Http\Requests\Categories\StoreCategoryRequest;
 use App\Http\Requests\Categories\UpdateCategoryRequest;
 use App\Models\Category;
+use App\Models\Workspace;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -24,10 +25,11 @@ class CategoryController extends Controller
         Gate::authorize('viewAny', Category::class);
 
         $user = $request->user();
-        abort_unless($user !== null, 403);
+        $workspace = Workspace::current();
+        abort_unless($user !== null && $workspace !== null, 403);
 
         $categories = Category::query()
-            ->where('user_id', $user->id)
+            ->inWorkspace($workspace)
             ->where('is_system', false)
             ->orderByRaw('CASE WHEN archived_at IS NULL THEN 0 ELSE 1 END')
             ->orderBy('sort_order')
@@ -54,11 +56,12 @@ class CategoryController extends Controller
         Gate::authorize('create', Category::class);
 
         $user = $request->user();
-        abort_unless($user !== null, 403);
+        $workspace = Workspace::current();
+        abort_unless($user !== null && $workspace !== null, 403);
 
         /** @var array{name: string, type: string, icon?: string, color?: string, sort_order?: int} $validated */
         $validated = $request->validated();
-        $action->handle($user, $validated);
+        $action->handle($user, $workspace, $validated);
 
         return back()->with('toast', [
             'type' => 'success',
@@ -97,8 +100,13 @@ class CategoryController extends Controller
     {
         Gate::authorize('delete', $category);
 
+        $workspace = Workspace::current();
+        abort_unless($workspace !== null, 403);
+
         /** @var Category $target */
-        $target = Category::query()->findOrFail($request->integer('target_category_id'));
+        $target = Category::query()
+            ->inWorkspace($workspace)
+            ->findOrFail($request->integer('target_category_id'));
         $action->handle($category, $target);
 
         return back()->with('toast', [

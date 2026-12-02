@@ -139,6 +139,7 @@
             </p>
         </WindowCard>
     {:else}
+        <div class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
         {#each goals as goal (goal.id)}
             <WindowCard
                 title={goal.name}
@@ -192,6 +193,7 @@
                 </div>
             </WindowCard>
         {/each}
+        </div>
     {/if}
 </div>
 

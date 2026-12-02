@@ -5,13 +5,14 @@ namespace App\Actions\Categories;
 use App\Enums\CategoryType;
 use App\Models\Category;
 use App\Models\User;
+use App\Models\Workspace;
 
 final class SeedDefaultCategories
 {
     /**
-     * Seed default Indonesian categories for a user (idempotent).
+     * Seed default Indonesian categories for a workspace (idempotent).
      */
-    public function handle(User $user): void
+    public function handle(Workspace $workspace, ?User $actor = null): void
     {
         $expense = [
             ['name' => 'Makan & Minum', 'icon' => 'tag', 'color' => '#B8442F'],
@@ -46,20 +47,21 @@ final class SeedDefaultCategories
         ];
 
         foreach ($expense as $index => $item) {
-            $this->upsert($user, CategoryType::Expense, $item['name'], $item['icon'], $item['color'], false, $index);
+            $this->upsert($workspace, $actor, CategoryType::Expense, $item['name'], $item['icon'], $item['color'], false, $index);
         }
 
         foreach ($income as $index => $item) {
-            $this->upsert($user, CategoryType::Income, $item['name'], $item['icon'], $item['color'], false, $index);
+            $this->upsert($workspace, $actor, CategoryType::Income, $item['name'], $item['icon'], $item['color'], false, $index);
         }
 
         foreach ($system as $index => $item) {
-            $this->upsert($user, $item['type'], $item['name'], $item['icon'], $item['color'], true, 100 + $index);
+            $this->upsert($workspace, $actor, $item['type'], $item['name'], $item['icon'], $item['color'], true, 100 + $index);
         }
     }
 
     private function upsert(
-        User $user,
+        Workspace $workspace,
+        ?User $actor,
         CategoryType $type,
         string $name,
         string $icon,
@@ -69,11 +71,12 @@ final class SeedDefaultCategories
     ): void {
         Category::query()->firstOrCreate(
             [
-                'user_id' => $user->id,
+                'workspace_id' => $workspace->id,
                 'type' => $type->value,
                 'name' => $name,
             ],
             [
+                'user_id' => $actor->id ?? $workspace->owner_id,
                 'icon' => $icon,
                 'color' => $color,
                 'is_system' => $isSystem,
