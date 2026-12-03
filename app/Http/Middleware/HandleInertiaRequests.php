@@ -3,6 +3,8 @@
 namespace App\Http\Middleware;
 
 use App\Enums\DraftStatus;
+use App\Enums\RetroEffects;
+use App\Enums\ThemeId;
 use App\Enums\WorkspaceRole;
 use App\Models\Account;
 use App\Models\CaptureDraft;
@@ -13,7 +15,6 @@ use App\Models\WorkspaceMember;
 use App\Policies\Concerns\ChecksWorkspace;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\Facades\Schema;
 use Inertia\Middleware;
 
 class HandleInertiaRequests extends Middleware
@@ -38,6 +39,21 @@ class HandleInertiaRequests extends Middleware
     }
 
     /**
+     * Props resolved once per client session.
+     *
+     * @return array<string, mixed>
+     */
+    public function shareOnce(Request $request): array
+    {
+        return [
+            ...parent::shareOnce($request),
+            'translations' => fn (): array => [
+                'app' => trans('app'),
+            ],
+        ];
+    }
+
+    /**
      * Define the props that are shared by default.
      *
      * @see https://inertiajs.com/shared-data
@@ -46,25 +62,50 @@ class HandleInertiaRequests extends Middleware
      */
     public function share(Request $request): array
     {
+        $user = $request->user();
+
+        if (! $user instanceof User) {
+            return [
+                ...parent::share($request),
+                'name' => config('app.name'),
+                'locale' => app()->getLocale(),
+                'auth' => ['user' => null],
+                'workspace' => null,
+                'workspaces' => [],
+                'inviteLink' => fn (): mixed => $request->session()->get('invite_link'),
+                'pendingInboxCount' => 0,
+                'quickAdd' => ['accounts' => [], 'categories' => []],
+                'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
+            ];
+        }
+
+        $retroEffects = $user->getAttribute('retro_effects');
+        $theme = $user->getAttribute('theme');
+
         return [
             ...parent::share($request),
             'name' => config('app.name'),
             'locale' => app()->getLocale(),
-            'translations' => [
-                'app' => trans('app'),
-            ],
             'auth' => [
-                'user' => $request->user(),
+                'user' => [
+                    'id' => $user->id,
+                    'name' => $user->name,
+                    'email' => $user->email,
+                    'email_verified_at' => $user->email_verified_at?->toIso8601String(),
+                    'timezone' => $user->timezone,
+                    'period_start_day' => $user->period_start_day,
+                    'retro_effects' => $retroEffects instanceof RetroEffects ? $retroEffects->value : 'full',
+                    'theme' => $theme instanceof ThemeId ? $theme->value : 'vintage',
+                    'hide_balance' => $user->hide_balance,
+                    'onboarded_at' => $user->onboarded_at?->toIso8601String(),
+                    'current_workspace_id' => $user->current_workspace_id,
+                ],
             ],
-            'workspace' => fn (): ?array => $this->sharedCurrentWorkspace($request),
-            'workspaces' => fn (): array => $this->sharedWorkspaces($request),
+            'workspace' => fn (): ?array => $this->sharedCurrentWorkspace($request, $user),
+            'workspaces' => fn (): array => $this->sharedWorkspaces($request, $user),
             'inviteLink' => fn (): mixed => $request->session()->get('invite_link'),
-            'pendingInboxCount' => function () use ($request): int {
+            'pendingInboxCount' => function () use ($user): int {
                 if (! (bool) config('capture.enabled')) {
-                    return 0;
-                }
-                $user = $request->user();
-                if ($user === null || ! Schema::hasTable('capture_drafts')) {
                     return 0;
                 }
                 $workspace = Workspace::current() ?? $user->currentWorkspace ?? $user->personalWorkspace();
@@ -82,30 +123,31 @@ class HandleInertiaRequests extends Middleware
                         ->count(),
                 );
             },
-            'quickAdd' => function () use ($request): array {
-                $user = $request->user();
-                if ($user === null || ! Schema::hasTable('accounts') || ! Schema::hasTable('categories')) {
-                    return ['accounts' => [], 'categories' => []];
-                }
-
+            'quickAdd' => function () use ($user): array {
                 $workspace = Workspace::current() ?? $user->currentWorkspace ?? $user->personalWorkspace();
                 if (! $workspace instanceof Workspace) {
                     return ['accounts' => [], 'categories' => []];
                 }
 
-                return [
-                    'accounts' => Account::query()
-                        ->inWorkspace($workspace)
-                        ->active()
-                        ->orderBy('sort_order')
-                        ->get(['id', 'name', 'balance']),
-                    'categories' => Category::query()
-                        ->inWorkspace($workspace)
-                        ->where('is_system', false)
-                        ->active()
-                        ->orderBy('sort_order')
-                        ->get(['id', 'name', 'type', 'color']),
-                ];
+                return Cache::remember(
+                    "workspace:{$workspace->id}:quick_add",
+                    now()->addMinutes(5),
+                    fn (): array => [
+                        'accounts' => Account::query()
+                            ->inWorkspace($workspace)
+                            ->active()
+                            ->orderBy('sort_order')
+                            ->get(['id', 'name', 'balance'])
+                            ->toArray(),
+                        'categories' => Category::query()
+                            ->inWorkspace($workspace)
+                            ->where('is_system', false)
+                            ->active()
+                            ->orderBy('sort_order')
+                            ->get(['id', 'name', 'type', 'color'])
+                            ->toArray(),
+                    ],
+                );
             },
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
         ];
@@ -114,13 +156,8 @@ class HandleInertiaRequests extends Middleware
     /**
      * @return array{id: int, name: string, type: string, icon: string, color: string, role: string, member_count: int, permissions: list<string>}|null
      */
-    private function sharedCurrentWorkspace(Request $request): ?array
+    private function sharedCurrentWorkspace(Request $request, User $user): ?array
     {
-        $user = $request->user();
-        if (! $user instanceof User || ! Schema::hasTable('workspaces')) {
-            return null;
-        }
-
         $workspace = Workspace::current() ?? $user->currentWorkspace ?? $user->personalWorkspace();
         if (! $workspace instanceof Workspace) {
             return null;
@@ -129,7 +166,12 @@ class HandleInertiaRequests extends Middleware
         $memberships = $this->memoizedMemberships($request, $user);
         $membership = $memberships[$workspace->id] ?? null;
         $role = $membership->role ?? WorkspaceRole::Viewer;
-        $memberCount = $workspace->members()->count();
+
+        $memberCount = (int) Cache::remember(
+            "workspace:{$workspace->id}:member_count",
+            now()->addMinutes(5),
+            fn (): int => $workspace->members()->count(),
+        );
 
         return [
             'id' => $workspace->id,
@@ -146,13 +188,8 @@ class HandleInertiaRequests extends Middleware
     /**
      * @return list<array{id: int, name: string, type: string, icon: string, color: string, role: string}>
      */
-    private function sharedWorkspaces(Request $request): array
+    private function sharedWorkspaces(Request $request, User $user): array
     {
-        $user = $request->user();
-        if (! $user instanceof User || ! Schema::hasTable('workspaces')) {
-            return [];
-        }
-
         $memberships = $this->memoizedMemberships($request, $user);
 
         $list = [];

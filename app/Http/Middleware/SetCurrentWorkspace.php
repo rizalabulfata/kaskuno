@@ -3,6 +3,7 @@
 namespace App\Http\Middleware;
 
 use App\Actions\Workspaces\CreatePersonalWorkspace;
+use App\Enums\WorkspaceRole;
 use App\Models\User;
 use App\Models\Workspace;
 use App\Models\WorkspaceMember;
@@ -23,31 +24,47 @@ class SetCurrentWorkspace
             return $next($request);
         }
 
-        $workspace = $this->resolveCurrentWorkspace($user);
+        $workspace = $this->resolveCurrentWorkspace($request, $user);
         app()->instance('workspace.current', $workspace);
         $user->setRelation('currentWorkspace', $workspace);
 
         return $next($request);
     }
 
-    private function resolveCurrentWorkspace(User $user): Workspace
+    private function resolveCurrentWorkspace(Request $request, User $user): Workspace
     {
-        if ($user->current_workspace_id !== null) {
-            /** @var WorkspaceMember|null $membership */
-            $membership = WorkspaceMember::query()
-                ->where('workspace_id', $user->current_workspace_id)
-                ->where('user_id', $user->id)
-                ->with(['workspace' => fn ($q) => $q->whereNull('archived_at')])
-                ->first();
+        /** @var array<int, WorkspaceMember> $memberships */
+        $memberships = WorkspaceMember::query()
+            ->where('user_id', $user->id)
+            ->with(['workspace:id,name,type,icon,color,currency,timezone,period_start_day,owner_id,starts_on,ends_on,archived_at'])
+            ->get(['id', 'workspace_id', 'user_id', 'role'])
+            ->keyBy('workspace_id')
+            ->all();
 
-            if ($membership?->workspace instanceof Workspace) {
-                return $membership->workspace;
+        $request->attributes->set("_shared_workspace_memberships_{$user->id}", $memberships);
+
+        /** @var array<string, WorkspaceRole|false> $roleCache */
+        $roleCache = $request->attributes->get('_workspace_role_cache', []);
+        foreach ($memberships as $membership) {
+            $roleCache["{$user->id}:{$membership->workspace_id}"] = $membership->role;
+        }
+        $request->attributes->set('_workspace_role_cache', $roleCache);
+
+        if ($user->current_workspace_id !== null && isset($memberships[$user->current_workspace_id])) {
+            $candidate = $memberships[$user->current_workspace_id]->workspace;
+            if (! $candidate->isArchived()) {
+                return $candidate;
             }
         }
 
         $personal = $this->createPersonalWorkspace->handle($user);
         if ($user->current_workspace_id !== $personal->id) {
             $user->forceFill(['current_workspace_id' => $personal->id])->saveQuietly();
+        }
+
+        // Refresh attribute caches if personal workspace was newly created
+        if (! isset($memberships[$personal->id])) {
+            $request->attributes->remove("_shared_workspace_memberships_{$user->id}");
         }
 
         return $personal;

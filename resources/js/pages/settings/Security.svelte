@@ -23,8 +23,6 @@
     import PasswordInput from '@/components/PasswordInput.svelte';
     import { Button } from '@/components/ui/button';
     import { Label } from '@/components/ui/label';
-    import ManageTwoFactor from '@/components/ManageTwoFactor.svelte';
-    import ManagePasskeys from '@/components/ManagePasskeys.svelte';
     import type { Props as ManagePasskeysProps } from '@/components/ManagePasskeys.svelte';
     const canManageTwoFactor = $derived(Boolean(page.props.canManageTwoFactor));
     const requiresConfirmation = $derived(
@@ -111,10 +109,18 @@
     </Form>
 </div>
 
-<ManageTwoFactor
-    {canManageTwoFactor}
-    {requiresConfirmation}
-    {twoFactorEnabled}
-/>
+{#if canManageTwoFactor}
+    {#await import('@/components/ManageTwoFactor.svelte') then { default: ManageTwoFactor }}
+        <ManageTwoFactor
+            {canManageTwoFactor}
+            {requiresConfirmation}
+            {twoFactorEnabled}
+        />
+    {/await}
+{/if}
 
-<ManagePasskeys {canManagePasskeys} {passkeys} />
+{#if canManagePasskeys}
+    {#await import('@/components/ManagePasskeys.svelte') then { default: ManagePasskeys }}
+        <ManagePasskeys {canManagePasskeys} {passkeys} />
+    {/await}
+{/if}

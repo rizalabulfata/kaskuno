@@ -11,6 +11,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 
 /**
  * @property int $id
@@ -55,6 +57,17 @@ class Transaction extends Model
         'is_scheduled',
         'idempotency_key',
     ];
+
+    protected static function booted(): void
+    {
+        static::saved(static function (self $transaction): void {
+            DB::afterCommit(static fn () => Cache::forget("workspace:{$transaction->workspace_id}:quick_add"));
+        });
+
+        static::deleted(static function (self $transaction): void {
+            DB::afterCommit(static fn () => Cache::forget("workspace:{$transaction->workspace_id}:quick_add"));
+        });
+    }
 
     protected function casts(): array
     {

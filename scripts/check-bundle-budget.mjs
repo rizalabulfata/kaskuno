@@ -9,7 +9,9 @@ const buildDir = path.resolve(process.cwd(), 'public/build');
 const manifestPath = path.join(buildDir, 'manifest.json');
 
 if (!fs.existsSync(manifestPath)) {
-    console.error('Manifest not found at public/build/manifest.json. Run npm run build first.');
+    console.error(
+        'Manifest not found at public/build/manifest.json. Run npm run build first.',
+    );
     process.exit(1);
 }
 
@@ -59,11 +61,15 @@ console.log(
 );
 
 if (totalJsKb > MAX_INITIAL_JS_KB) {
-    console.error(`Initial JS ${totalJsKb.toFixed(2)} KB gz exceeds ${MAX_INITIAL_JS_KB} KB.`);
+    console.error(
+        `Initial JS ${totalJsKb.toFixed(2)} KB gz exceeds ${MAX_INITIAL_JS_KB} KB.`,
+    );
     process.exit(1);
 }
 
 if (totalCssKb > MAX_MAIN_CSS_KB) {
-    console.error(`Main CSS ${totalCssKb.toFixed(2)} KB gz exceeds ${MAX_MAIN_CSS_KB} KB.`);
+    console.error(
+        `Main CSS ${totalCssKb.toFixed(2)} KB gz exceeds ${MAX_MAIN_CSS_KB} KB.`,
+    );
     process.exit(1);
 }

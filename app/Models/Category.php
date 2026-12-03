@@ -10,6 +10,8 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 
 /**
  * @property int $id
@@ -43,6 +45,25 @@ class Category extends Model
         'sort_order',
         'archived_at',
     ];
+
+    protected static function booted(): void
+    {
+        static::saved(static function (self $category): void {
+            DB::afterCommit(static function () use ($category): void {
+                Cache::forget("workspace:{$category->workspace_id}:quick_add");
+                Cache::forget("capture:categories:{$category->workspace_id}:income");
+                Cache::forget("capture:categories:{$category->workspace_id}:expense");
+            });
+        });
+
+        static::deleted(static function (self $category): void {
+            DB::afterCommit(static function () use ($category): void {
+                Cache::forget("workspace:{$category->workspace_id}:quick_add");
+                Cache::forget("capture:categories:{$category->workspace_id}:income");
+                Cache::forget("capture:categories:{$category->workspace_id}:expense");
+            });
+        });
+    }
 
     protected function casts(): array
     {

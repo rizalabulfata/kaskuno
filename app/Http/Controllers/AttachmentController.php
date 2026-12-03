@@ -23,11 +23,18 @@ class AttachmentController extends Controller
 
         abort_unless($disk->exists($path), 404);
 
-        $bytes = $disk->get($path);
+        $etag = '"'.$attachment->sha256.($useThumb ? '-thumb' : '').'"';
+        if ($request->headers->get('If-None-Match') === $etag) {
+            return response('', 304, [
+                'ETag' => $etag,
+                'Cache-Control' => 'private, max-age=300',
+            ]);
+        }
 
-        return response($bytes ?? '', 200, [
+        return $disk->response($path, null, [
             'Content-Type' => $attachment->mime,
             'Cache-Control' => 'private, max-age=300',
+            'ETag' => $etag,
             'X-Content-Type-Options' => 'nosniff',
         ]);
     }

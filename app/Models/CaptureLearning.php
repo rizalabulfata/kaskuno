@@ -5,10 +5,23 @@ namespace App\Models;
 use App\Models\Concerns\BelongsToWorkspace;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 
 class CaptureLearning extends Model
 {
     use BelongsToWorkspace;
+
+    protected static function booted(): void
+    {
+        static::saved(static function (self $learning): void {
+            DB::afterCommit(static fn () => Cache::forget("capture:learnings:{$learning->workspace_id}"));
+        });
+
+        static::deleted(static function (self $learning): void {
+            DB::afterCommit(static fn () => Cache::forget("capture:learnings:{$learning->workspace_id}"));
+        });
+    }
 
     protected $fillable = [
         'workspace_id',

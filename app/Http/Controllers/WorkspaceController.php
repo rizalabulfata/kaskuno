@@ -54,7 +54,7 @@ class WorkspaceController extends Controller
 
         return Inertia::render('workspaces/Index', [
             'workspaceList' => $workspaces,
-            'workspaceTypes' => array_map(
+            'workspaceTypes' => Inertia::once(fn (): array => array_map(
                 fn (WorkspaceType $type): array => [
                     'value' => $type->value,
                     'label' => $type->label(),
@@ -63,8 +63,8 @@ class WorkspaceController extends Controller
                     WorkspaceType::cases(),
                     fn (WorkspaceType $t): bool => $t !== WorkspaceType::Personal,
                 )),
-            ),
-            'timezones' => DateTimeZone::listIdentifiers(),
+            )),
+            'timezones' => Inertia::once(fn (): array => DateTimeZone::listIdentifiers()),
         ]);
     }
 
@@ -102,7 +102,7 @@ class WorkspaceController extends Controller
                 'is_personal' => $workspace->isPersonal(),
                 'archived_at' => $workspace->archived_at?->toIso8601String(),
             ],
-            'timezones' => DateTimeZone::listIdentifiers(),
+            'timezones' => Inertia::once(fn (): array => DateTimeZone::listIdentifiers()),
         ]);
     }
 

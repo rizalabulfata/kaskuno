@@ -14,6 +14,7 @@ use App\Models\Workspace;
 use App\Models\WorkspaceMember;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -56,8 +57,8 @@ class TransactionController extends Controller
             ->when($accountId > 0, fn ($q) => $q->where(fn ($sub) => $sub->where('account_id', $accountId)->orWhere('to_account_id', $accountId)))
             ->when($categoryId > 0, fn ($q) => $q->where('category_id', $categoryId))
             ->when($createdBy > 0, fn ($q) => $q->where('user_id', $createdBy))
-            ->when($from !== '', fn ($q) => $q->whereDate('occurred_on', '>=', $from))
-            ->when($to !== '', fn ($q) => $q->whereDate('occurred_on', '<=', $to));
+            ->when($from !== '', fn ($q) => $q->where('occurred_on', '>=', $from))
+            ->when($to !== '', fn ($q) => $q->where('occurred_on', '<=', $to));
 
         if ($sort === 'amount') {
             $query->orderBy('amount', $dir)->orderBy('id', $dir);
@@ -98,8 +99,10 @@ class TransactionController extends Controller
             ];
         })->values();
 
+        $isCursorAppend = $request->filled('cursor');
+
         return Inertia::render('transactions/Index', [
-            'transactions' => $items,
+            'transactions' => $isCursorAppend ? Inertia::merge($items) : $items,
             'nextCursor' => $paginator->nextCursor()?->encode(),
             'filters' => [
                 'q' => $search,
@@ -112,27 +115,43 @@ class TransactionController extends Controller
                 'sort' => $sort,
                 'dir' => $dir,
             ],
-            'accounts' => Account::query()
+            'accounts' => Inertia::once(fn () => Account::query()
                 ->inWorkspace($workspace)
                 ->active()
                 ->orderBy('sort_order')
-                ->get(['id', 'name', 'balance']),
-            'categories' => Category::query()
+                ->get(['id', 'name', 'balance'])),
+            'categories' => Inertia::once(fn () => Category::query()
                 ->inWorkspace($workspace)
                 ->where('is_system', false)
                 ->active()
                 ->orderBy('sort_order')
-                ->get(['id', 'name', 'type', 'color']),
-            'members' => WorkspaceMember::query()
-                ->where('workspace_id', $workspace->id)
-                ->with('user:id,name')
-                ->orderBy('id')
-                ->get()
-                ->map(fn (WorkspaceMember $m): array => [
-                    'id' => $m->user_id,
-                    'name' => $m->user->name,
-                ])
-                ->values(),
+                ->get(['id', 'name', 'type', 'color'])),
+            'members' => Inertia::once(function () use ($workspace, $user): array {
+                $memberCount = (int) Cache::remember(
+                    "workspace:{$workspace->id}:member_count",
+                    now()->addMinutes(5),
+                    fn (): int => WorkspaceMember::query()->where('workspace_id', $workspace->id)->count(),
+                );
+
+                if ($memberCount <= 1) {
+                    return [[
+                        'id' => $user->id,
+                        'name' => $user->name,
+                    ]];
+                }
+
+                return WorkspaceMember::query()
+                    ->where('workspace_id', $workspace->id)
+                    ->with('user:id,name')
+                    ->orderBy('id')
+                    ->get()
+                    ->map(fn (WorkspaceMember $m): array => [
+                        'id' => $m->user_id,
+                        'name' => $m->user->name,
+                    ])
+                    ->values()
+                    ->all();
+            }),
         ]);
     }
 

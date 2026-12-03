@@ -8,7 +8,7 @@
     <div
         aria-hidden="true"
         class="pointer-events-none fixed inset-0 z-40"
-        style="background-image: var(--fx-image); opacity: {effects === 'full'
+        style="contain: strict; background-image: var(--fx-image); opacity: {effects === 'full'
             ? 'var(--fx-opacity-full)'
             : 'var(--fx-opacity-light)'};"
     ></div>

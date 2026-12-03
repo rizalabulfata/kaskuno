@@ -30,6 +30,7 @@
     let scanLoading = $state(false);
     let scanProgress = $state(0);
     let scanError = $state<string | null>(null);
+    let scanAbort: AbortController | null = null;
 
     function xsrfToken(): string {
         if (typeof document === 'undefined') {
@@ -40,6 +41,8 @@
     }
 
     function resetState(): void {
+        scanAbort?.abort();
+        scanAbort = null;
         activeTab = 'manual';
         prefill = null;
         pasteText = '';
@@ -122,6 +125,10 @@
             return;
         }
 
+        scanAbort?.abort();
+        scanAbort = new AbortController();
+        const signal = scanAbort.signal;
+
         scanLoading = true;
         scanProgress = 25;
         scanError = null;
@@ -137,6 +144,7 @@
                     'X-XSRF-TOKEN': xsrfToken(),
                 },
                 body: formData,
+                signal,
             });
 
             if (!response.ok) {
@@ -150,12 +158,20 @@
             };
             scanProgress = 55;
 
-            for (let attempt = 0; attempt < 30; attempt++) {
-                await new Promise((r) => setTimeout(r, 1000));
+            for (let attempt = 0; attempt < 25; attempt++) {
+                if (signal.aborted) {
+                    return;
+                }
+                const delayMs = attempt < 2 ? 400 : attempt < 5 ? 600 : attempt < 12 ? 1000 : 1500;
+                await new Promise((r) => setTimeout(r, delayMs));
+                if (signal.aborted) {
+                    return;
+                }
                 scanProgress = Math.min(95, 55 + attempt * 3);
 
                 const poll = await fetch(showDraftRoute(draftId).url, {
                     headers: { Accept: 'application/json' },
+                    signal,
                 });
                 if (!poll.ok) {
                     continue;

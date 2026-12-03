@@ -17,6 +17,7 @@ use App\Queries\WorkspaceMemberSummaryQuery;
 use App\Support\FinancialPeriod;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -40,19 +41,19 @@ class DashboardController extends Controller
             ->where('include_in_total', true)
             ->sum('balance');
 
-        $periodIncome = (int) Transaction::query()
+        $periodTotals = Transaction::query()
             ->inWorkspace($workspace)
-            ->where('type', TransactionType::Income->value)
             ->where('is_scheduled', false)
             ->whereBetween('occurred_on', [$period->start->toDateString(), $period->end->toDateString()])
-            ->sum('amount');
+            ->selectRaw('
+                COALESCE(SUM(CASE WHEN type = ? THEN amount ELSE 0 END), 0) as income_total,
+                COALESCE(SUM(CASE WHEN type = ? THEN amount ELSE 0 END), 0) as expense_total
+            ', [TransactionType::Income->value, TransactionType::Expense->value])
+            ->first();
 
-        $periodExpense = (int) Transaction::query()
-            ->inWorkspace($workspace)
-            ->where('type', TransactionType::Expense->value)
-            ->where('is_scheduled', false)
-            ->whereBetween('occurred_on', [$period->start->toDateString(), $period->end->toDateString()])
-            ->sum('amount');
+        /** @var object{income_total: int|string, expense_total: int|string}|null $periodTotals */
+        $periodIncome = (int) ($periodTotals->income_total ?? 0);
+        $periodExpense = (int) ($periodTotals->expense_total ?? 0);
 
         $recentTransactions = Transaction::query()
             ->inWorkspace($workspace)
@@ -87,7 +88,9 @@ class DashboardController extends Controller
             ],
             'recentTransactions' => $recentTransactions,
             'streakDays' => $streakDays,
-            'needsOnboarding' => $user->onboarded_at === null && Account::query()->inWorkspace($workspace)->doesntExist(),
+            'needsOnboarding' => $user->onboarded_at === null
+                && $totalBalance === 0
+                && Account::query()->inWorkspace($workspace)->doesntExist(),
             'budgets' => Inertia::defer(
                 fn () => $budgetQuery->forWorkspace($workspace, $period)
                     ->sortByDesc('percentage')
@@ -124,9 +127,17 @@ class DashboardController extends Controller
                     ]),
             ),
             'memberSummary' => Inertia::defer(
-                fn (): array => $workspace->members()->count() > 1
-                    ? $memberSummaryQuery->forWorkspace($workspace, $period)
-                    : [],
+                function () use ($workspace, $period, $memberSummaryQuery): array {
+                    $memberCount = (int) Cache::remember(
+                        "workspace:{$workspace->id}:member_count",
+                        now()->addMinutes(5),
+                        fn (): int => $workspace->members()->count(),
+                    );
+
+                    return $memberCount > 1
+                        ? $memberSummaryQuery->forWorkspace($workspace, $period)
+                        : [];
+                },
             ),
         ]);
     }

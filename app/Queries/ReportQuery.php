@@ -30,13 +30,37 @@ final class ReportQuery
         $period ??= FinancialPeriod::forWorkspace($workspace);
         $prev = $period->previous();
 
-        $income = $this->sumType($workspace, TransactionType::Income, $period);
-        $expense = $this->sumType($workspace, TransactionType::Expense, $period);
+        $curStart = $period->start->toDateString();
+        $curEnd = $period->end->toDateString();
+        $prevStart = $prev->start->toDateString();
+        $prevEnd = $prev->end->toDateString();
+
+        $flowRow = Transaction::query()
+            ->inWorkspace($workspace)
+            ->where('is_scheduled', false)
+            ->whereBetween('occurred_on', [$prevStart, $curEnd])
+            ->whereIn('type', [TransactionType::Income->value, TransactionType::Expense->value])
+            ->selectRaw('
+                COALESCE(SUM(CASE WHEN occurred_on BETWEEN ? AND ? AND type = ? THEN amount ELSE 0 END), 0) as cur_income,
+                COALESCE(SUM(CASE WHEN occurred_on BETWEEN ? AND ? AND type = ? THEN amount ELSE 0 END), 0) as cur_expense,
+                COALESCE(SUM(CASE WHEN occurred_on BETWEEN ? AND ? AND type = ? THEN amount ELSE 0 END), 0) as prev_income,
+                COALESCE(SUM(CASE WHEN occurred_on BETWEEN ? AND ? AND type = ? THEN amount ELSE 0 END), 0) as prev_expense
+            ', [
+                $curStart, $curEnd, TransactionType::Income->value,
+                $curStart, $curEnd, TransactionType::Expense->value,
+                $prevStart, $prevEnd, TransactionType::Income->value,
+                $prevStart, $prevEnd, TransactionType::Expense->value,
+            ])
+            ->first();
+
+        /** @var object{cur_income: int|string, cur_expense: int|string, prev_income: int|string, prev_expense: int|string}|null $flowRow */
+        $income = (int) ($flowRow->cur_income ?? 0);
+        $expense = (int) ($flowRow->cur_expense ?? 0);
         $net = $income - $expense;
         $savingRate = $income > 0 ? max(0, (int) round(($net * 100) / $income)) : 0;
 
-        $prevIncome = $this->sumType($workspace, TransactionType::Income, $prev);
-        $prevExpense = $this->sumType($workspace, TransactionType::Expense, $prev);
+        $prevIncome = (int) ($flowRow->prev_income ?? 0);
+        $prevExpense = (int) ($flowRow->prev_expense ?? 0);
 
         $accountsTotal = (int) Account::query()
             ->inWorkspace($workspace)
@@ -49,17 +73,15 @@ final class ReportQuery
             ->where('status', '!=', SavingGoalStatus::Archived->value)
             ->sum('current_amount');
 
-        $payable = (int) Debt::query()
+        $debtByDirection = Debt::query()
             ->inWorkspace($workspace)
             ->where('status', DebtStatus::Active->value)
-            ->where('direction', DebtDirection::Payable->value)
-            ->sum('remaining');
+            ->select('direction', DB::raw('SUM(remaining) as total'))
+            ->groupBy('direction')
+            ->pluck('total', 'direction');
 
-        $receivable = (int) Debt::query()
-            ->inWorkspace($workspace)
-            ->where('status', DebtStatus::Active->value)
-            ->where('direction', DebtDirection::Receivable->value)
-            ->sum('remaining');
+        $payable = (int) ($debtByDirection->get(DebtDirection::Payable->value) ?? 0);
+        $receivable = (int) ($debtByDirection->get(DebtDirection::Receivable->value) ?? 0);
 
         $byCategory = Transaction::query()
             ->where('transactions.workspace_id', $workspace->id)
@@ -132,15 +154,5 @@ final class ReportQuery
         abort_if($workspace === null, 403);
 
         return $this->forWorkspace($workspace, $period);
-    }
-
-    private function sumType(Workspace $workspace, TransactionType $type, FinancialPeriod $period): int
-    {
-        return (int) Transaction::query()
-            ->inWorkspace($workspace)
-            ->where('type', $type->value)
-            ->where('is_scheduled', false)
-            ->whereBetween('occurred_on', [$period->start->toDateString(), $period->end->toDateString()])
-            ->sum('amount');
     }
 }

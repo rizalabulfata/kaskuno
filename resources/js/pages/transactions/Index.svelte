@@ -140,11 +140,23 @@
         };
     }
 
+    let searchTimer: ReturnType<typeof setTimeout> | undefined;
+
     function applyFilter(): void {
+        clearTimeout(searchTimer);
+        router.cancelAll();
         router.get(indexTransactions().url, buildFilterParams(), {
+            only: ['transactions', 'nextCursor', 'filters'],
             preserveState: true,
             preserveScroll: true,
         });
+    }
+
+    function scheduleSearch(): void {
+        clearTimeout(searchTimer);
+        searchTimer = setTimeout(() => {
+            applyFilter();
+        }, 280);
     }
 
     function handleSort(field: 'date' | 'amount'): void {
@@ -162,6 +174,7 @@
             return;
         }
         router.get(indexTransactions().url, buildFilterParams(nextCursor), {
+            only: ['transactions', 'nextCursor', 'filters'],
             preserveState: true,
             preserveScroll: true,
         });
@@ -209,6 +222,13 @@
                 <input
                     type="search"
                     bind:value={search}
+                    oninput={scheduleSearch}
+                    onkeydown={(e) => {
+                        if (e.key === 'Enter') {
+                            e.preventDefault();
+                            applyFilter();
+                        }
+                    }}
                     placeholder="Cari catatan..."
                     class="min-h-10 flex-1 rounded-sm border-2 border-ink bg-paper px-3 text-sm"
                 />

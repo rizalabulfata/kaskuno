@@ -7,7 +7,7 @@ use App\Models\Account;
 use App\Models\CaptureDraft;
 use App\Models\ChannelIdentity;
 use App\Models\Workspace;
-use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Cache;
 
 final class AccountGuesser
 {
@@ -35,13 +35,22 @@ final class AccountGuesser
         string $text,
         ?ChannelIdentity $identity = null,
     ): array {
-        $accounts = Account::query()
-            ->inWorkspace($workspace)
-            ->active()
-            ->orderBy('sort_order')
-            ->get(['id', 'name']);
+        /** @var list<array{id: int, name: string}> $accounts */
+        $accounts = Cache::remember(
+            "capture:accounts:{$workspace->id}",
+            now()->addMinutes(5),
+            fn (): array => array_values(
+                Account::query()
+                    ->inWorkspace($workspace)
+                    ->active()
+                    ->orderBy('sort_order')
+                    ->get(['id', 'name'])
+                    ->map(static fn (Account $a): array => ['id' => $a->id, 'name' => $a->name])
+                    ->all(),
+            ),
+        );
 
-        if ($accounts->isEmpty()) {
+        if ($accounts === []) {
             return ['account_id' => null, 'to_account_id' => null, 'matched_tokens' => [], 'confidence' => 0];
         }
 
@@ -52,13 +61,21 @@ final class AccountGuesser
             $to = $this->matchAccountInSegment($accounts, $m[2]);
 
             $fromAcc = $from['account'] ?? $this->fallbackAccount($accounts, $workspace, $identity);
-            $toAcc = $to['account'] ?? $accounts->first(fn (Account $a): bool => $a->id !== $fromAcc?->id);
+            $toAcc = $to['account'];
+            if ($toAcc === null) {
+                foreach ($accounts as $candidate) {
+                    if ($candidate['id'] !== ($fromAcc['id'] ?? null)) {
+                        $toAcc = $candidate;
+                        break;
+                    }
+                }
+            }
 
             $tokens = array_values(array_filter([$from['token'], $to['token']]));
 
             return [
-                'account_id' => $fromAcc?->id,
-                'to_account_id' => $toAcc?->id,
+                'account_id' => $fromAcc['id'] ?? null,
+                'to_account_id' => $toAcc['id'] ?? null,
                 'matched_tokens' => $tokens,
                 'confidence' => $tokens !== [] ? 90 : 50,
             ];
@@ -67,7 +84,7 @@ final class AccountGuesser
         $matched = $this->matchAccountInSegment($accounts, $lower);
         if ($matched['account'] !== null) {
             return [
-                'account_id' => $matched['account']->id,
+                'account_id' => $matched['account']['id'],
                 'to_account_id' => null,
                 'matched_tokens' => $matched['token'] !== null ? [$matched['token']] : [],
                 'confidence' => 95,
@@ -77,7 +94,7 @@ final class AccountGuesser
         $fallback = $this->fallbackAccount($accounts, $workspace, $identity);
 
         return [
-            'account_id' => $fallback?->id,
+            'account_id' => $fallback['id'] ?? null,
             'to_account_id' => null,
             'matched_tokens' => [],
             'confidence' => $fallback !== null ? 55 : 0,
@@ -85,13 +102,13 @@ final class AccountGuesser
     }
 
     /**
-     * @param  Collection<int, Account>  $accounts
-     * @return array{account: Account|null, token: string|null}
+     * @param  list<array{id: int, name: string}>  $accounts
+     * @return array{account: array{id: int, name: string}|null, token: string|null}
      */
-    private function matchAccountInSegment(Collection $accounts, string $segment): array
+    private function matchAccountInSegment(array $accounts, string $segment): array
     {
         foreach ($accounts as $account) {
-            $nameLower = mb_strtolower($account->name);
+            $nameLower = mb_strtolower($account['name']);
             if ($nameLower !== '' && preg_match('/\b'.preg_quote($nameLower, '/').'\b/u', $segment) === 1) {
                 return ['account' => $account, 'token' => $nameLower];
             }
@@ -112,17 +129,19 @@ final class AccountGuesser
     }
 
     /**
-     * @param  Collection<int, Account>  $accounts
+     * @param  list<array{id: int, name: string}>  $accounts
+     * @return array{id: int, name: string}|null
      */
     private function fallbackAccount(
-        Collection $accounts,
+        array $accounts,
         Workspace $workspace,
         ?ChannelIdentity $identity,
-    ): ?Account {
+    ): ?array {
         if ($identity !== null && $identity->account_id !== null) {
-            $found = $accounts->firstWhere('id', $identity->account_id);
-            if ($found !== null) {
-                return $found;
+            foreach ($accounts as $account) {
+                if ($account['id'] === $identity->account_id) {
+                    return $account;
+                }
             }
         }
 
@@ -136,13 +155,14 @@ final class AccountGuesser
 
             $lastAccountId = $lastDraft->parsed['account_id'] ?? null;
             if ($lastAccountId !== null) {
-                $found = $accounts->firstWhere('id', (int) $lastAccountId);
-                if ($found !== null) {
-                    return $found;
+                foreach ($accounts as $account) {
+                    if ($account['id'] === (int) $lastAccountId) {
+                        return $account;
+                    }
                 }
             }
         }
 
-        return $accounts->first();
+        return $accounts[0] ?? null;
     }
 }

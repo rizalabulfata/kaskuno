@@ -45,25 +45,25 @@ class ReportController extends Controller
 
             fputcsv($handle, ['Tanggal', 'Tipe', 'Akun', 'Akun Tujuan', 'Kategori', 'Nominal', 'Catatan']);
 
-            Transaction::query()
+            $rows = Transaction::query()
                 ->inWorkspace($workspace)
                 ->whereBetween('occurred_on', [$period->start->toDateString(), $period->end->toDateString()])
                 ->with(['account:id,name', 'toAccount:id,name', 'category:id,name'])
                 ->orderBy('occurred_on')
                 ->orderBy('id')
-                ->chunk(200, function ($rows) use ($handle): void {
-                    foreach ($rows as $row) {
-                        fputcsv($handle, [
-                            $row->occurred_on->toDateString(),
-                            $row->type->label(),
-                            $row->account->name,
-                            $row->toAccount->name ?? '',
-                            $row->category->name ?? '',
-                            $row->amount,
-                            $row->note ?? '',
-                        ]);
-                    }
-                });
+                ->cursor();
+
+            foreach ($rows as $row) {
+                fputcsv($handle, [
+                    $row->occurred_on->toDateString(),
+                    $row->type->label(),
+                    $row->account->name,
+                    $row->toAccount->name ?? '',
+                    $row->category->name ?? '',
+                    $row->amount,
+                    $row->note ?? '',
+                ]);
+            }
 
             fclose($handle);
         }, $filename, ['Content-Type' => 'text/csv; charset=UTF-8']);

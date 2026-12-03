@@ -10,6 +10,8 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 
 /**
  * @property int $id
@@ -47,6 +49,23 @@ class Account extends Model
         'sort_order',
         'archived_at',
     ];
+
+    protected static function booted(): void
+    {
+        static::saved(static function (self $account): void {
+            DB::afterCommit(static function () use ($account): void {
+                Cache::forget("workspace:{$account->workspace_id}:quick_add");
+                Cache::forget("capture:accounts:{$account->workspace_id}");
+            });
+        });
+
+        static::deleted(static function (self $account): void {
+            DB::afterCommit(static function () use ($account): void {
+                Cache::forget("workspace:{$account->workspace_id}:quick_add");
+                Cache::forget("capture:accounts:{$account->workspace_id}");
+            });
+        });
+    }
 
     protected function casts(): array
     {

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'kaskuno-shell-v1';
+const CACHE_NAME = 'kaskuno-shell-v2';
 const SHELL_ASSETS = ['/offline.html', '/manifest.webmanifest', '/icon.svg'];
 
 self.addEventListener('install', (event) => {
@@ -37,7 +37,7 @@ self.addEventListener('fetch', (event) => {
 
     const url = new URL(event.request.url);
     if (
-        url.pathname.startsWith('/build/') ||
+        url.pathname.startsWith('/build/assets/') ||
         url.pathname.startsWith('/fonts/')
     ) {
         event.respondWith(
@@ -45,10 +45,12 @@ self.addEventListener('fetch', (event) => {
                 (cached) =>
                     cached ||
                     fetch(event.request).then((response) => {
-                        const copy = response.clone();
-                        caches
-                            .open(CACHE_NAME)
-                            .then((cache) => cache.put(event.request, copy));
+                        if (response && response.ok) {
+                            const copy = response.clone();
+                            caches
+                                .open(CACHE_NAME)
+                                .then((cache) => cache.put(event.request, copy));
+                        }
                         return response;
                     }),
             ),

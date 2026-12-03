@@ -1,6 +1,5 @@
 <script lang="ts">
     import { Link, router } from '@inertiajs/svelte';
-    import BottomSheet from '@/components/retro/BottomSheet.svelte';
     import PixelIcon from '@/components/retro/PixelIcon.svelte';
     import Stamp from '@/components/retro/Stamp.svelte';
     import { getCurrentWorkspace, getWorkspaces } from '@/lib/workspace';
@@ -53,7 +52,9 @@
         <span aria-hidden="true" class="text-[10px] text-ink-soft">▾</span>
     </button>
 
-    <BottomSheet bind:open title="Pindah Workspace">
+    {#if open}
+        {#await import('@/components/retro/BottomSheet.svelte') then { default: BottomSheet }}
+            <BottomSheet bind:open title="Pindah Workspace">
         <div class="flex flex-col gap-3">
             <div class="flex flex-col gap-2">
                 {#each workspaces as ws (ws.id)}
@@ -120,5 +121,7 @@
                 </Link>
             </div>
         </div>
-    </BottomSheet>
+            </BottomSheet>
+        {/await}
+    {/if}
 {/if}

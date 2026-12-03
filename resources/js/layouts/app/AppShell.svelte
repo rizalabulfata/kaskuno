@@ -1,9 +1,7 @@
 <script lang="ts">
     import { Link, page, router } from '@inertiajs/svelte';
     import type { Snippet } from 'svelte';
-    import QuickAddSheet from '@/components/domain/QuickAddSheet.svelte';
     import WorkspaceSwitcher from '@/components/domain/WorkspaceSwitcher.svelte';
-    import BottomSheet from '@/components/retro/BottomSheet.svelte';
     import CrtOverlay from '@/components/retro/CrtOverlay.svelte';
     import PixelIcon from '@/components/retro/PixelIcon.svelte';
     import Toast from '@/components/retro/Toast.svelte';
@@ -294,73 +292,85 @@
         </div>
     </nav>
 
-    <BottomSheet bind:open={moreOpen} title={t('nav.more')}>
-        <div class="grid grid-cols-2 gap-2.5">
-            {#each secondaryItems as item (item.id)}
-                {@const active = isNavItemActive(item, url.currentUrl)}
-                <Link
-                    href={item.href}
-                    aria-current={active ? 'page' : undefined}
-                    onclick={() => (moreOpen = false)}
-                    class="retro-shadow-sm flex min-h-11 items-center gap-2 rounded-sm border-2 border-ink p-3 text-left text-xs font-bold {item.spanFullOnMobile
-                        ? 'col-span-2'
-                        : ''} {item.section === 'settings'
-                        ? 'bg-teal text-primary-foreground'
-                        : active
-                          ? 'bg-mustard text-ink'
-                          : 'bg-paper'}"
-                >
-                    <PixelIcon name={item.icon} size={18} />
-                    <span>{item.label}</span>
-                    {#if item.badge === 'inbox' && pendingInboxCount > 0}
-                        <span
-                            class="ml-auto rounded-sm border border-ink bg-brick px-1.5 py-0.5 text-[10px] leading-none font-bold text-primary-foreground"
+    {#if moreOpen}
+        {#await import('@/components/retro/BottomSheet.svelte') then { default: BottomSheet }}
+            <BottomSheet bind:open={moreOpen} title={t('nav.more')}>
+                <div class="grid grid-cols-2 gap-2.5">
+                    {#each secondaryItems as item (item.id)}
+                        {@const active = isNavItemActive(item, url.currentUrl)}
+                        <Link
+                            href={item.href}
+                            aria-current={active ? 'page' : undefined}
+                            onclick={() => (moreOpen = false)}
+                            class="retro-shadow-sm flex min-h-11 items-center gap-2 rounded-sm border-2 border-ink p-3 text-left text-xs font-bold {item.spanFullOnMobile
+                                ? 'col-span-2'
+                                : ''} {item.section === 'settings'
+                                ? 'bg-teal text-primary-foreground'
+                                : active
+                                  ? 'bg-mustard text-ink'
+                                  : 'bg-paper'}"
                         >
-                            {pendingInboxCount}
-                        </span>
-                    {/if}
-                </Link>
-            {/each}
-            <button
-                type="button"
-                onclick={() => {
-                    moreOpen = false;
-                    router.post(logout().url);
-                }}
-                class="retro-shadow-sm col-span-2 flex min-h-11 cursor-pointer items-center gap-2 rounded-sm border-2 border-ink bg-brick p-3 text-left text-xs font-bold text-primary-foreground"
-            >
-                <PixelIcon name="logout" size={18} />
-                <span>Keluar</span>
-            </button>
-        </div>
-    </BottomSheet>
+                            <PixelIcon name={item.icon} size={18} />
+                            <span>{item.label}</span>
+                            {#if item.badge === 'inbox' && pendingInboxCount > 0}
+                                <span
+                                    class="ml-auto rounded-sm border border-ink bg-brick px-1.5 py-0.5 text-[10px] leading-none font-bold text-primary-foreground"
+                                >
+                                    {pendingInboxCount}
+                                </span>
+                            {/if}
+                        </Link>
+                    {/each}
+                    <button
+                        type="button"
+                        onclick={() => {
+                            moreOpen = false;
+                            router.post(logout().url);
+                        }}
+                        class="retro-shadow-sm col-span-2 flex min-h-11 cursor-pointer items-center gap-2 rounded-sm border-2 border-ink bg-brick p-3 text-left text-xs font-bold text-primary-foreground"
+                    >
+                        <PixelIcon name="logout" size={18} />
+                        <span>Keluar</span>
+                    </button>
+                </div>
+            </BottomSheet>
+        {/await}
+    {/if}
 
-    <QuickAddSheet bind:open={quickAddOpen} />
+    {#if quickAddOpen}
+        {#await import('@/components/domain/QuickAddSheet.svelte') then { default: QuickAddSheet }}
+            <QuickAddSheet bind:open={quickAddOpen} />
+        {/await}
+    {/if}
 
-    <BottomSheet bind:open={shortcutsOpen} title="Pintasan Keyboard">
-        <div class="flex flex-col gap-2 text-xs">
-            <div class="flex justify-between border-b border-frame/20 pb-1.5">
-                <span class="font-bold">Catat transaksi baru</span>
-                <kbd class="border border-frame bg-paper px-1.5 py-0.5 font-mono">n</kbd>
-            </div>
-            <div class="flex justify-between border-b border-frame/20 pb-1.5">
-                <span class="font-bold">Fokus pencarian</span>
-                <kbd class="border border-frame bg-paper px-1.5 py-0.5 font-mono">/</kbd>
-            </div>
-            <div class="flex justify-between border-b border-frame/20 pb-1.5">
-                <span class="font-bold">Ke Beranda / Transaksi / Anggaran</span>
-                <kbd class="border border-frame bg-paper px-1.5 py-0.5 font-mono">g d / t / b</kbd>
-            </div>
-            <div class="flex justify-between border-b border-frame/20 pb-1.5">
-                <span class="font-bold">Ke Hutang / Tabungan / Laporan / Kotak Masuk</span>
-                <kbd class="border border-frame bg-paper px-1.5 py-0.5 font-mono">g h / s / r / i</kbd>
-            </div>
-            <div class="flex justify-between">
-                <span class="font-bold">Buka bantuan pintasan</span>
-                <kbd class="border border-frame bg-paper px-1.5 py-0.5 font-mono">?</kbd>
-            </div>
-        </div>
-    </BottomSheet>
+    {#if shortcutsOpen}
+        {#await import('@/components/retro/BottomSheet.svelte') then { default: BottomSheet }}
+            <BottomSheet bind:open={shortcutsOpen} title="Pintasan Keyboard">
+                <div class="flex flex-col gap-2 text-xs">
+                    <div class="flex justify-between border-b border-frame/20 pb-1.5">
+                        <span class="font-bold">Catat transaksi baru</span>
+                        <kbd class="border border-frame bg-paper px-1.5 py-0.5 font-mono">n</kbd>
+                    </div>
+                    <div class="flex justify-between border-b border-frame/20 pb-1.5">
+                        <span class="font-bold">Fokus pencarian</span>
+                        <kbd class="border border-frame bg-paper px-1.5 py-0.5 font-mono">/</kbd>
+                    </div>
+                    <div class="flex justify-between border-b border-frame/20 pb-1.5">
+                        <span class="font-bold">Ke Beranda / Transaksi / Anggaran</span>
+                        <kbd class="border border-frame bg-paper px-1.5 py-0.5 font-mono">g d / t / b</kbd>
+                    </div>
+                    <div class="flex justify-between border-b border-frame/20 pb-1.5">
+                        <span class="font-bold">Ke Hutang / Tabungan / Laporan / Kotak Masuk</span>
+                        <kbd class="border border-frame bg-paper px-1.5 py-0.5 font-mono">g h / s / r / i</kbd>
+                    </div>
+                    <div class="flex justify-between">
+                        <span class="font-bold">Buka bantuan pintasan</span>
+                        <kbd class="border border-frame bg-paper px-1.5 py-0.5 font-mono">?</kbd>
+                    </div>
+                </div>
+            </BottomSheet>
+        {/await}
+    {/if}
 
     <Toast />
 </div>

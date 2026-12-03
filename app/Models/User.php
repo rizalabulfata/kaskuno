@@ -17,6 +17,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
+use Illuminate\Http\Request;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Carbon;
 use Laravel\Fortify\Contracts\PasskeyUser;
@@ -108,13 +109,33 @@ class User extends Authenticatable implements PasskeyUser
 
     public function roleIn(Workspace $workspace): ?WorkspaceRole
     {
+        $cacheKey = "{$this->id}:{$workspace->id}";
+        $request = app()->bound('request') ? request() : null;
+
+        if ($request instanceof Request) {
+            /** @var array<string, WorkspaceRole|false> $cached */
+            $cached = $request->attributes->get('_workspace_role_cache', []);
+            if (array_key_exists($cacheKey, $cached)) {
+                return $cached[$cacheKey] instanceof WorkspaceRole ? $cached[$cacheKey] : null;
+            }
+        }
+
         /** @var WorkspaceMember|null $membership */
         $membership = WorkspaceMember::query()
             ->where('workspace_id', $workspace->id)
             ->where('user_id', $this->id)
             ->first(['id', 'role']);
 
-        return $membership?->role;
+        $role = $membership?->role;
+
+        if ($request instanceof Request) {
+            /** @var array<string, WorkspaceRole|false> $cached */
+            $cached = $request->attributes->get('_workspace_role_cache', []);
+            $cached[$cacheKey] = $role ?? false;
+            $request->attributes->set('_workspace_role_cache', $cached);
+        }
+
+        return $role;
     }
 
     public function hasWorkspacePermission(Workspace $workspace, WorkspacePermission $permission): bool

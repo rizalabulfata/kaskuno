@@ -6,6 +6,7 @@ use App\Enums\CategoryType;
 use App\Models\CaptureLearning;
 use App\Models\Category;
 use App\Models\Workspace;
+use Illuminate\Support\Facades\Cache;
 
 final class CategoryGuesser
 {
@@ -24,35 +25,64 @@ final class CategoryGuesser
         }
 
         $catType = $type === 'income' ? CategoryType::Income : CategoryType::Expense;
-        $categories = Category::query()
-            ->inWorkspace($workspace)
-            ->where('type', $catType->value)
-            ->where('is_system', false)
-            ->active()
-            ->orderBy('sort_order')
-            ->get(['id', 'name']);
+        /** @var list<array{id: int, name: string}> $categories */
+        $categories = Cache::remember(
+            "capture:categories:{$workspace->id}:{$catType->value}",
+            now()->addMinutes(5),
+            fn (): array => array_values(
+                Category::query()
+                    ->inWorkspace($workspace)
+                    ->where('type', $catType->value)
+                    ->where('is_system', false)
+                    ->active()
+                    ->orderBy('sort_order')
+                    ->get(['id', 'name'])
+                    ->map(static fn (Category $c): array => ['id' => $c->id, 'name' => $c->name])
+                    ->all(),
+            ),
+        );
 
-        if ($categories->isEmpty()) {
+        if ($categories === []) {
             return ['category_id' => null, 'confidence' => 0, 'candidates' => []];
         }
 
-        $byId = $categories->keyBy('id');
-        $byLowerName = $categories->keyBy(fn (Category $c): string => mb_strtolower($c->name));
+        /** @var array<int, array{id: int, name: string}> $byId */
+        $byId = [];
+        /** @var array<string, array{id: int, name: string}> $byLowerName */
+        $byLowerName = [];
+        foreach ($categories as $cat) {
+            $byId[$cat['id']] = $cat;
+            $byLowerName[mb_strtolower($cat['name'])] = $cat;
+        }
         $tokens = $this->tokenize($text);
         $scores = [];
 
         // Tier 1: Learned workspace mappings
         if ($tokens !== []) {
-            $learnings = CaptureLearning::query()
-                ->where('workspace_id', $workspace->id)
-                ->whereIn('token', $tokens)
-                ->orderByDesc('hits')
-                ->orderByDesc('last_used_at')
-                ->get(['category_id', 'hits']);
+            /** @var list<array{token: string, category_id: int, hits: int}> $allLearnings */
+            $allLearnings = Cache::remember(
+                "capture:learnings:{$workspace->id}",
+                now()->addMinutes(5),
+                fn (): array => array_values(
+                    CaptureLearning::query()
+                        ->where('workspace_id', $workspace->id)
+                        ->orderByDesc('hits')
+                        ->orderByDesc('last_used_at')
+                        ->get(['token', 'category_id', 'hits'])
+                        ->map(static fn (CaptureLearning $l): array => [
+                            'token' => (string) $l->token,
+                            'category_id' => (int) $l->category_id,
+                            'hits' => (int) $l->hits,
+                        ])
+                        ->all(),
+                ),
+            );
 
-            foreach ($learnings as $learning) {
-                if ($byId->has($learning->category_id)) {
-                    $scores[$learning->category_id] = ($scores[$learning->category_id] ?? 0) + 100 + min(50, $learning->hits * 5);
+            $tokenSet = array_flip($tokens);
+            foreach ($allLearnings as $learning) {
+                $cid = $learning['category_id'];
+                if (isset($tokenSet[$learning['token']], $byId[$cid])) {
+                    $scores[$cid] = ($scores[$cid] ?? 0) + 100 + min(50, $learning['hits'] * 5);
                 }
             }
         }
@@ -73,8 +103,7 @@ final class CategoryGuesser
         $normalizedText = mb_strtolower($text);
 
         foreach ($dict as $categoryName => $keywords) {
-            /** @var Category|null $matchedCategory */
-            $matchedCategory = $byLowerName->get(mb_strtolower($categoryName));
+            $matchedCategory = $byLowerName[mb_strtolower($categoryName)] ?? null;
             if ($matchedCategory === null) {
                 continue;
             }
@@ -82,7 +111,7 @@ final class CategoryGuesser
             foreach ($keywords as $keyword) {
                 $pattern = '/\b'.preg_quote($keyword, '/').'\b/u';
                 if (preg_match($pattern, $normalizedText) === 1) {
-                    $scores[$matchedCategory->id] = ($scores[$matchedCategory->id] ?? 0) + 30;
+                    $scores[$matchedCategory['id']] = ($scores[$matchedCategory['id']] ?? 0) + 30;
                 }
             }
         }
@@ -99,13 +128,12 @@ final class CategoryGuesser
         }
 
         // Tier 3: Fallback to "Lainnya" or first active category
-        /** @var Category|null $fallback */
-        $fallback = $byLowerName->get('lainnya') ?? $categories->first();
+        $fallback = $byLowerName['lainnya'] ?? $categories[0];
 
         return [
-            'category_id' => $fallback?->id,
+            'category_id' => $fallback['id'],
             'confidence' => 25,
-            'candidates' => $fallback !== null ? [$fallback->id] : [],
+            'candidates' => [$fallback['id']],
         ];
     }
 

@@ -98,12 +98,6 @@
     $effect(() => {
         if (typeof authHideBalance === 'boolean') {
             hideBalance = authHideBalance;
-            if (typeof localStorage !== 'undefined') {
-                localStorage.setItem(
-                    'kaskuno.hide_balance',
-                    authHideBalance ? '1' : '0',
-                );
-            }
         } else if (typeof localStorage !== 'undefined') {
             hideBalance = localStorage.getItem('kaskuno.hide_balance') === '1';
         }
@@ -118,7 +112,7 @@
         router.put(
             updatePreferences().url,
             { hide_balance: next },
-            { preserveScroll: true, preserveState: true },
+            { only: ['auth'], preserveScroll: true, preserveState: true },
         );
     }
 
